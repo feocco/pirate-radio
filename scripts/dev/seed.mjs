@@ -1,19 +1,3 @@
-// Seed realistic development data for Pirate Radio (DEV/CLOUD ONLY).
-//
-// Default mode is "fixtures": it copies the pre-generated MP3s and hero images
-// under scripts/dev/seed-assets/ into the reader library and records matching
-// Postgres rows (member/admin user, submission history, playback progress).
-// This means NO xAI TTS runs at agent runtime — audio is baked into the repo
-// and reused, so there is no per-run TTS cost and no team secret is required.
-//
-// Optional dynamic mode (PIRATE_RADIO_SEED_DYNAMIC=1) pulls recent public
-// Substack-type articles via real extraction + xAI TTS. It incurs cost and
-// needs XAI_API_KEY plus feed egress, so it is off by default.
-//
-// GUARDRAIL: refuses to run unless PIRATE_RADIO_DEV_STACK=1 and NODE_ENV is not
-// "production", so it can never seed a real deployment.
-//
-// Run from the repo root after `npm run build`:  node scripts/dev/seed.mjs
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -142,7 +126,6 @@ async function seedFromFixtures(database, user) {
 }
 
 async function seedDynamic(database, user) {
-  // Opt-in: pull recent live articles and synthesize with xAI TTS (costs money).
   if (!process.env.XAI_API_KEY) {
     console.warn("[seed] dynamic mode needs XAI_API_KEY; falling back to fixtures.");
     return seedFromFixtures(database, user);

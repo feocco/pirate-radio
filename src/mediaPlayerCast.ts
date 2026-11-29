@@ -132,7 +132,6 @@ export class CastPlayback {
     };
     const onClick = () => {
       if (prompting) return;
-      // prompt() also disconnects an active session; do not rewind that timeline.
       const wasRemoteSessionActive = CastPlayback.sessionActive(remote.state);
       const snapshot = CastPlayback.snapshot(audio);
       prompting = true;

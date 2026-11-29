@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Launches `serve` for the local dev stack (runs as a `terminal`).
-# Waits for application database readiness and the local OIDC issuer, then
-# selects feeds: real public feeds when they are reachable (egress allowlist),
-# falling back to the local feed so the startup RSS poll cannot crash `serve`
-# on a blocked host.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=scripts/dev/env.sh
@@ -17,7 +12,6 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
-# Build the feed list from whichever default feeds are actually reachable.
 reachable=()
 if curl -s -o /dev/null -m 8 https://piratewires.substack.com/feed.xml; then
   reachable+=('{"id":"pirate-wires","name":"Pirate Wires","type":"pirate-wires","url":"https://piratewires.substack.com/feed.xml"}')

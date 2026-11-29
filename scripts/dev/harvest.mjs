@@ -1,45 +1,39 @@
-// Harvest REAL articles from the configured RSS feeds into committed seed
-// fixtures (DEV/CLOUD ONLY). Run this once in an environment that can reach the
-// feeds; it downloads real hero images and generates real xAI TTS, then
-// writes scripts/dev/seed-assets/ so the runtime seed stays cost-free.
-//
-// It reuses the app's own extractor/TTS/image code. Full body text is captured
-// for public sources (e.g. Hyperdimensional). Paywalled sources (Pirate Wires)
-// fall back to the RSS summary unless a logged-in Playwright profile is wired.
-//
-// Requires: XAI_API_KEY, feed egress, and PIRATE_RADIO_DEV_STACK=1.
-// Config: PIRATE_RADIO_FEEDS (or defaults), HARVEST_PER_FEED (default 1),
-//         HARVEST_MAX_CHARS (default 2600), HARVEST_ASSETS_DIR (default
-//         scripts/dev/seed-assets), HARVEST_KEEP_CUSTOM_TEXT (default 1).
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-if (process.env.PIRATE_RADIO_DEV_STACK !== "1" || process.env.NODE_ENV === "production") {
-  console.error("[harvest] refusing to run: dev-only tool. Set PIRATE_RADIO_DEV_STACK=1 and ensure NODE_ENV!=production.");
-  process.exit(1);
-}
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const dist = (p) => join(repoRoot, "dist", "src", p);
+const dist = (name) => join(repoRoot, "dist", "src", name);
 const assetsDir = process.env.HARVEST_ASSETS_DIR ?? join(repoRoot, "scripts", "dev", "seed-assets");
 const PER_FEED = Number(process.env.HARVEST_PER_FEED ?? 1);
 const MAX_CHARS = Number(process.env.HARVEST_MAX_CHARS ?? 2600);
 const KEEP_CUSTOM = process.env.HARVEST_KEEP_CUSTOM_TEXT !== "0";
 
-const { configFromEnv } = await import(dist("config.js"));
-const { fetchArticleFeeds } = await import(dist("feed.js"));
-const { extractStoryFromHtml } = await import(dist("extractor.js"));
-const { cacheStoryImage } = await import(dist("assets.js"));
-const { createTtsProvider } = await import(dist("tts/index.js"));
-const { storySlug } = await import(dist("output.js"));
-
-const config = configFromEnv();
-if (!process.env.XAI_API_KEY) {
-  console.error("[harvest] XAI_API_KEY is required to synthesize audio.");
-  process.exit(1);
+export function devStackRefusal(env = process.env) {
+  if (env.PIRATE_RADIO_DEV_STACK === "1" && env.NODE_ENV !== "production") return undefined;
+  return "dev-only tool. Set PIRATE_RADIO_DEV_STACK=1 and ensure NODE_ENV!=production.";
 }
-const provider = createTtsProvider();
+
+export async function appendKeptCustomText(entries, readExisting) {
+  try {
+    const existing = JSON.parse(await readExisting());
+    for (const spec of existing) {
+      if (spec.sourceType === "custom-text" && !entries.some((entry) => entry.slug === spec.slug)) {
+        entries.push(spec);
+      }
+    }
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") throw error;
+  }
+  return entries;
+}
+
+let config;
+let provider;
+let fetchArticleFeeds;
+let extractStoryFromHtml;
+let cacheStoryImage;
+let storySlug;
 
 function truncate(text) {
   if (text.length <= MAX_CHARS) return text;
@@ -99,6 +93,23 @@ async function harvestItem(article, index) {
 }
 
 async function main() {
+  const configMod = await import(dist("config.js"));
+  const feedMod = await import(dist("feed.js"));
+  const extractorMod = await import(dist("extractor.js"));
+  const assetsMod = await import(dist("assets.js"));
+  const ttsMod = await import(dist("tts/index.js"));
+  const outputMod = await import(dist("output.js"));
+  config = configMod.configFromEnv();
+  fetchArticleFeeds = feedMod.fetchArticleFeeds;
+  extractStoryFromHtml = extractorMod.extractStoryFromHtml;
+  cacheStoryImage = assetsMod.cacheStoryImage;
+  storySlug = outputMod.storySlug;
+  if (!process.env.XAI_API_KEY) {
+    console.error("[harvest] XAI_API_KEY is required to synthesize audio.");
+    process.exit(1);
+  }
+  provider = ttsMod.createTtsProvider();
+
   await mkdir(join(assetsDir, "audio"), { recursive: true });
   await mkdir(join(assetsDir, "images"), { recursive: true });
 
@@ -129,16 +140,23 @@ async function main() {
   }
 
   if (KEEP_CUSTOM) {
-    try {
-      const existing = JSON.parse(await readFile(join(assetsDir, "articles.json"), "utf8"));
-      for (const spec of existing) {
-        if (spec.sourceType === "custom-text" && !entries.some((e) => e.slug === spec.slug)) entries.push(spec);
-      }
-    } catch { /* no existing articles.json */ }
+    await appendKeptCustomText(entries, () => readFile(join(assetsDir, "articles.json"), "utf8"));
   }
 
   await writeFile(join(assetsDir, "articles.json"), `${JSON.stringify(entries, null, 2)}\n`, "utf8");
   console.log(`[harvest] done. ${entries.length} entries written to ${join(assetsDir, "articles.json")}`);
 }
 
-await main();
+function invokedAsCli() {
+  if (!process.argv[1]) return false;
+  return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+}
+
+if (invokedAsCli()) {
+  const refusal = devStackRefusal();
+  if (refusal) {
+    console.error(`[harvest] refusing to run: ${refusal}`);
+    process.exit(1);
+  }
+  await main();
+}

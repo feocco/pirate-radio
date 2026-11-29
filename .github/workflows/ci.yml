@@ -16,7 +16,6 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          # Throwaway credentials for an ephemeral CI-only database; not secrets.
           POSTGRES_USER: pirate_radio
           POSTGRES_PASSWORD: pirate_radio
           POSTGRES_DB: pirate_radio_test
@@ -39,11 +38,6 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # `npm run qa` was not in this workflow because the vitest job never installed
-  # Chromium and its Postgres service only created `pirate_radio_test`. The
-  # suite does not need xAI, Home Assistant, Authentik, or any repository
-  # secret: `npm run qa` builds the app, and tests/qa/stack.ts starts a dev-only
-  # OIDC issuer plus `serve` against a local fixture and a loopback xAI mock.
   qa:
     name: Playwright
     runs-on: ubuntu-24.04
@@ -52,7 +46,6 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          # Throwaway credentials for an ephemeral CI-only database; not secrets.
           POSTGRES_USER: pirate_radio
           POSTGRES_PASSWORD: pirate_radio
           POSTGRES_DB: pirate_radio_qa

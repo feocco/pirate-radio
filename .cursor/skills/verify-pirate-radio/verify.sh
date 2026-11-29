@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Scratch-stack lifecycle for the Pirate Radio verification skill.
-# launch, doctor, and cleanup operate on output/qa/verify/state.json.
-# Cleanup signals only the recorded pids after checking cmdline and env.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)

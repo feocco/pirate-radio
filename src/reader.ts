@@ -117,8 +117,7 @@ const sharedCss = `
   .media-player .shk-text { min-width: 0; }
   .media-player .shk-controls { max-width: 100%; }
   .item, .item > *, .player-panel { min-width: 0; max-width: 100%; }
-  /* The card already carries the cover, source and title, so its player keeps
-     only the transport. Shikwasa fixes .shk-player's height and centres
+  /* Shikwasa fixes .shk-player's height and centres
      .shk-controls with an auto margin; both have to be released before the
      transport can participate in the card footer. */
   .media-player.compact .shk-cover,

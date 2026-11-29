@@ -1,8 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
 const evidence = process.env.PIRATE_RADIO_QA_EVIDENCE === "1";
-// Resolved from this config file. `output/` is gitignored. CI uploads this
-// folder, plus traces and screenshots under test-results, when the job fails.
 const htmlReportDir = "../../output/qa/playwright-report";
 
 export default defineConfig({

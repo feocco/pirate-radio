@@ -6,7 +6,6 @@ export function slugFromUrl(url: string): string {
       return sanitizeSlug(lastPart);
     }
   } catch {
-    // Fall through to generic slugging.
   }
   return sanitizeSlug(url);
 }

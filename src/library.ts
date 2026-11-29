@@ -233,7 +233,6 @@ async function durationFromAudio(audioPath: string): Promise<number | undefined>
     const metadata = await parseFile(audioPath, { skipCovers: true });
     return playableDurationSeconds(metadata.format.duration);
   } catch {
-    // One bad file stays duration-less. It must not fail the manifest write.
     return undefined;
   }
 }

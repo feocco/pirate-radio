@@ -1,23 +1,14 @@
 #!/usr/bin/env bash
-# Shared environment for the local Pirate Radio dev stack (Cursor Cloud / local).
-# Sourced by start.sh and serve.sh. Values are overridable from the environment.
-#
-# NOTE: NODE_TLS_REJECT_UNAUTHORIZED=0 is set ONLY so `serve` trusts the
-# self-signed local OIDC issuer (scripts/dev/local-oidc.mjs). Dev-only.
-
-# Opt-in flag that authorizes the dev-only OIDC issuer and seed to run.
 export PIRATE_RADIO_DEV_STACK=1
 
 export PIRATE_RADIO_DEV_DIR="${PIRATE_RADIO_DEV_DIR:-/tmp/pirate-radio-dev}"
 
 export DATABASE_URL="${DATABASE_URL:-postgres://pirate_radio:pirate_radio@127.0.0.1:5432/pirate_radio}"
 
-# Host used in browser-facing URLs (the app's public URL and the OIDC issuer).
 # Defaults to `localhost` so it matches the origin Cursor Desktop forwards to
 # your machine (`http://localhost:8123`); otherwise the OAuth transaction cookie
 # is set on one host and the callback lands on another (`127.0.0.1`), which fails
-# with invalid_oidc_callback. Services still bind loopback below. Use ONE host
-# consistently — open the app at exactly this host in the VM and when forwarded.
+# with invalid_oidc_callback.
 export PIRATE_RADIO_DEV_HOST="${PIRATE_RADIO_DEV_HOST:-localhost}"
 
 export LOCAL_OIDC_HOST="${LOCAL_OIDC_HOST:-$PIRATE_RADIO_DEV_HOST}"
