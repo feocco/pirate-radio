@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 import { appendKeptCustomText, devStackRefusal } from "../scripts/dev/harvest.mjs";
@@ -111,15 +111,19 @@ describe("constraints formerly stated only in comments", () => {
     const allowed = new Set(["scripts/dev/env.sh", "tests/qa/stack.ts"]);
     const hits: string[] = [];
     for (const dir of ["src", "scripts", "tests", ".github"]) {
-      for (const path of filesUnder(join(root, dir))) {
-        const text = readFileSync(path, "utf8");
+      const path = join(root, dir);
+      if (!existsSync(path)) continue;
+      for (const file of filesUnder(path)) {
+        const text = readFileSync(file, "utf8");
         if (!assignment.test(text)) continue;
-        hits.push(relative(root, path));
+        hits.push(relative(root, file));
       }
     }
-    const dockerfile = readFileSync(join(root, "Dockerfile"), "utf8");
-    expect(dockerfile).not.toMatch(assignment);
-    expect(hits.sort()).toEqual([...allowed].sort());
+    const dockerfile = join(root, "Dockerfile");
+    if (existsSync(dockerfile)) expect(readFileSync(dockerfile, "utf8")).not.toMatch(assignment);
+    for (const hit of hits) expect(allowed.has(hit), hit).toBe(true);
+    expect(hits).toContain("scripts/dev/env.sh");
+    expect(hits).toContain("tests/qa/stack.ts");
   });
 
   test("install.sh installs Postgres only when pg_ctlcluster is missing", () => {
