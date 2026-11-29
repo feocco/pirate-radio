@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
 import { writeAlignment } from "../src/alignment.js";
 import { proposeHostAdapter, extractStoryViaCloud, type CloudAgentFactory } from "../src/cloudExtract.js";
-import { resetCreditReporter } from "../src/credits.js";
+import { configureCreditReporter, creditExhausted, resetCreditReporter } from "../src/credits.js";
 import type { PirateRadioConfig } from "../src/config.js";
 import type { PirateRadioDatabase } from "../src/database.js";
 import { XaiTtsProvider } from "../src/tts/xai.js";
@@ -121,6 +121,7 @@ describe("xAI credit exhaustion", () => {
       provider: "xai",
       status: 403,
       message: "paused: xAI out of credits",
+      reportDelivered: true,
     });
     const redacted = redactedBody(error);
     expect(redacted).toContain("used all available credits");
@@ -240,8 +241,12 @@ describe("xAI credit exhaustion", () => {
     });
 
     const error = await provider.synthesize(speechRequest()).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ name: "CreditExhaustedError", message: "paused: xAI out of credits" });
-    await vi.waitFor(() => expect(broker.reports.map((report) => report.kind)).toEqual(["error"]));
+    expect(error).toMatchObject({
+      name: "CreditExhaustedError",
+      message: "paused: xAI out of credits",
+      reportDelivered: false,
+    });
+    expect(broker.reports.map((report) => report.kind)).toEqual(["error"]);
 
     const dir = await mkdtemp(join(tmpdir(), "pirate-credit-recover-"));
     try {
@@ -583,6 +588,110 @@ describe("credit errors on the queue", () => {
     }
   });
 
+  test("accepting a pending article sends Pirate Radio Failed when the credit report is not accepted", async () => {
+    const slug = "credit-feed-story";
+    const sourceUrl = "https://example.com/p/credit-feed-story";
+    harness.extractStory.mockResolvedValue({
+      sourceUrl,
+      title: "Credit Feed Story",
+      text: "Hello from the feed.",
+      wordCount: 4,
+      characterCount: 21,
+      extractedAt: "2026-11-20T00:00:00.000Z",
+    });
+    const queue = await startQueue(XAI_CREDIT_BODY, 403, async (statePath) => {
+      await mkdir(join(statePath, ".."), { recursive: true });
+      await writeFile(statePath, JSON.stringify({
+        initialized: true,
+        initializedFeedIds: ["local"],
+        seen: {},
+        pending: {
+          [slug]: {
+            id: sourceUrl,
+            title: "Credit Feed Story",
+            url: sourceUrl,
+            author: "",
+            publishedAt: "",
+            description: "",
+            slug,
+          },
+        },
+        approved: {},
+        skipped: {},
+      }));
+    }, { status: 503 });
+    try {
+      const response = await fetch(`${queue.baseUrl}/simulate/accept/${slug}`, {
+        method: "POST",
+        headers: { origin: "http://127.0.0.1" },
+      });
+      expect(response.status).toBe(200);
+      await vi.waitFor(() => {
+        expect(queue.notifications).toEqual([
+          {
+            title: "Pirate Radio Failed",
+            message: "Credit Feed Story failed: paused: xAI out of credits",
+          },
+        ]);
+      });
+      expect(queue.reports).toHaveLength(1);
+    } finally {
+      await queue.stop();
+    }
+  });
+
+  test("a credit report that is not accepted still sends Pirate Radio Failed", async () => {
+    const result = await convertText(XAI_CREDIT_BODY, 403, { status: 404 });
+    expect(result.submission).toMatchObject({
+      status: "failed",
+      error: "paused: xAI out of credits",
+    });
+    expect(result.notifications).toEqual([
+      {
+        title: "Pirate Radio Failed",
+        message: "Credit story failed: paused: xAI out of credits",
+      },
+    ]);
+    expect(result.reports).toHaveLength(1);
+    expect(result.submissionsHtml).toContain("Failed. paused: xAI out of credits");
+  });
+
+  test("a credit report that throws still sends Pirate Radio Failed", async () => {
+    const result = await convertText(XAI_CREDIT_BODY, 403, { error: new Error("broker down") });
+    expect(result.submission).toMatchObject({
+      status: "failed",
+      error: "paused: xAI out of credits",
+    });
+    expect(result.notifications.map((notification) => notification.title)).toEqual(["Pirate Radio Failed"]);
+    expect(result.reports).toHaveLength(1);
+  });
+
+  test("a timed-out credit report is not delivered", async () => {
+    configureCreditReporter({
+      serviceUrl: BROKER,
+      token: "test-token",
+      timeoutMs: 30,
+      fetchImpl: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = init?.signal;
+          if (!signal) {
+            reject(new Error("missing abort signal"));
+            return;
+          }
+          if (signal.aborted) {
+            reject(signal.reason);
+            return;
+          }
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+    });
+
+    const error = await creditExhausted({ provider: "xai", status: 403, body: CREDIT_SENTENCE });
+
+    expect(error.reportDelivered).toBe(false);
+    expect(error.message).toBe("paused: xAI out of credits");
+  });
+
   test("a generic xAI 403 still sends Pirate Radio Failed", async () => {
     const result = await convertText(GENERIC_XAI_BODY, 403);
     expect(result.submission).toMatchObject({
@@ -634,8 +743,8 @@ function installBroker(options: { fail?: boolean } = {}) {
   return { reports, authorizations };
 }
 
-async function convertText(body: string, status: number) {
-  const queue = await startQueue(body, status);
+async function convertText(body: string, status: number, broker?: CreditBroker) {
+  const queue = await startQueue(body, status, undefined, broker);
   try {
     const queued = await fetch(`${queue.baseUrl}/queue/convert-text`, {
       method: "POST",
@@ -653,7 +762,11 @@ async function convertText(body: string, status: number) {
       const payload = (await response.json()) as { items: Array<Record<string, unknown>> };
       submission = payload.items.find((item) => item.title === "Credit story");
       expect(submission?.status).toBe("failed");
-      expect(queue.notifications.length + queue.reports.length).toBeGreaterThan(0);
+      if (broker) {
+        expect(queue.notifications.length).toBeGreaterThan(0);
+      } else {
+        expect(queue.notifications.length + queue.reports.length).toBeGreaterThan(0);
+      }
     });
     const page = await fetch(`${queue.baseUrl}/queue`);
     const html = await page.text();
@@ -671,7 +784,14 @@ async function convertText(body: string, status: number) {
   }
 }
 
-async function startQueue(body: string, status: number, prepare?: (statePath: string) => Promise<void>) {
+type CreditBroker = { status: number } | { error: Error };
+
+async function startQueue(
+  body: string,
+  status: number,
+  prepare?: (statePath: string) => Promise<void>,
+  broker?: CreditBroker,
+) {
   process.env.HOMELAB_FUNCTIONS_URL = BROKER;
   process.env.HOMELAB_FUNCTIONS_TOKEN = "test-token";
   process.env.XAI_API_KEY = "test-xai-key";
@@ -685,7 +805,8 @@ async function startQueue(body: string, status: number, prepare?: (statePath: st
     }
     if (url === `${BROKER}/v1/credits/report`) {
       reports.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-      return new Response(null, { status: 204 });
+      if (broker && "error" in broker) throw broker.error;
+      return new Response(null, { status: broker && "status" in broker ? broker.status : 204 });
     }
     if (url.startsWith("https://api.x.ai/")) {
       ttsCalls += 1;

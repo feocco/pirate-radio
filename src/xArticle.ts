@@ -96,7 +96,7 @@ export async function extractXArticleFromUrl(
   if (response.status === 402 || response.status === 403) {
     const body = await response.text();
     if (response.status === 402 || X_CREDIT_PHRASE.test(body)) {
-      throw creditExhausted({ provider: "x", status: response.status, body });
+      throw await creditExhausted({ provider: "x", status: response.status, body });
     }
     throw new Error("X API authentication failed. Check X_API_BEARER_TOKEN.");
   }

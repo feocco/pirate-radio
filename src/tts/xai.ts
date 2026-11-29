@@ -120,7 +120,7 @@ export class XaiTtsProvider implements TtsProvider {
         !isRetryableStatus(result.status) ||
         attempt >= delays.length
       ) {
-        throw mapXaiHttpError("tts", result.status, result.body);
+        throw await mapXaiHttpError("tts", result.status, result.body);
       }
       await wait(delays[attempt] ?? 0);
       attempt += 1;

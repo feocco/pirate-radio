@@ -308,7 +308,7 @@ export async function extractStoryViaCloud(
         const run = await agent.send(buildCloudExtractPrompt(request));
         const result = await run.wait();
         if (result.status !== "finished") {
-          raiseCloudFailure(result.error ?? CLOUD_EXTRACT_FAILURE_MESSAGE, CLOUD_EXTRACT_FAILURE_MESSAGE);
+          throw await cloudFailure(result.error ?? CLOUD_EXTRACT_FAILURE_MESSAGE, CLOUD_EXTRACT_FAILURE_MESSAGE);
         }
 
         const artifactPath = pickStoryArtifactPath(await agent.listArtifacts());
@@ -330,7 +330,7 @@ export async function extractStoryViaCloud(
 
         return parseCloudExtractArtifact(raw, request.url, request.anchors, options.now);
       } catch (error) {
-        raiseCloudFailure(error, CLOUD_EXTRACT_FAILURE_MESSAGE);
+        throw await cloudFailure(error, CLOUD_EXTRACT_FAILURE_MESSAGE);
       }
     }, { timeoutMs: options.timeoutMs });
   } finally {
@@ -460,7 +460,7 @@ export async function proposeHostAdapter(input: {
         );
         const result = await run.wait();
         if (result.status !== "finished") {
-          raiseCloudFailure(result.error ?? "Host adapter agent failed.", "Host adapter agent failed.");
+          throw await cloudFailure(result.error ?? "Host adapter agent failed.", "Host adapter agent failed.");
         }
         const prUrl = result.git?.branches?.find((branch) => branch.prUrl)?.prUrl;
         const record = await markCloudHostAdapterRequested({
@@ -475,7 +475,7 @@ export async function proposeHostAdapter(input: {
           ...(record.adapterPrUrl ? { prUrl: record.adapterPrUrl } : {}),
         };
       } catch (error) {
-        raiseCloudFailure(error, "Host adapter agent failed.");
+        throw await cloudFailure(error, "Host adapter agent failed.");
       }
     }, {
       timeoutMs: input.timeoutMs,
@@ -486,16 +486,15 @@ export async function proposeHostAdapter(input: {
   }
 }
 
-function raiseCloudFailure(error: unknown, fallback: string): never {
-  if (!isCreditExhaustedError(error)) {
-    const credit = cursorCreditExhausted(error);
-    if (credit) throw credit;
-  }
-  if (error instanceof Error) throw error;
+async function cloudFailure(error: unknown, fallback: string): Promise<Error> {
+  if (isCreditExhaustedError(error)) return error;
+  const credit = await cursorCreditExhausted(error);
+  if (credit) return credit;
+  if (error instanceof Error) return error;
   const message = error && typeof error === "object" && "message" in error && typeof error.message === "string"
     ? error.message.trim()
     : typeof error === "string" ? error.trim() : "";
-  throw new Error(message || fallback);
+  return new Error(message || fallback);
 }
 
 export async function createCursorSdkAgent(input: CloudAgentCreateInput): Promise<CloudAgentHandle> {

@@ -55,7 +55,7 @@ async function transcribeWithXai(audioPath: string): Promise<AlignmentResult> {
   });
 
   if (!response.ok) {
-    throw mapXaiHttpError("stt", response.status, await response.text());
+    throw await mapXaiHttpError("stt", response.status, await response.text());
   }
   noteXaiSucceeded();
 

@@ -44,13 +44,20 @@ export class CreditExhaustedError extends Error {
   readonly provider: CreditProvider;
   readonly status: number;
   readonly redactedBody: string;
+  readonly reportDelivered: boolean;
 
-  constructor(input: { provider: CreditProvider; status: number; body: string }) {
+  constructor(input: {
+    provider: CreditProvider;
+    status: number;
+    body: string;
+    reportDelivered: boolean;
+  }) {
     super(PAUSE_REASON[input.provider]);
     this.name = "CreditExhaustedError";
     this.provider = input.provider;
     this.status = input.status;
     this.redactedBody = redactCreditBody(input.body);
+    this.reportDelivered = input.reportDelivered;
   }
 }
 
@@ -58,22 +65,25 @@ export function isCreditExhaustedError(error: unknown): error is CreditExhausted
   return error instanceof CreditExhaustedError;
 }
 
-export function creditExhausted(input: {
+export function creditReportDelivered(error: unknown): error is CreditExhaustedError {
+  return isCreditExhaustedError(error) && error.reportDelivered;
+}
+
+export async function creditExhausted(input: {
   provider: CreditProvider;
   status: number;
   body: string;
-}): CreditExhaustedError {
-  const error = new CreditExhaustedError(input);
-  if (error.provider === "xai") xaiOutageOpen = true;
-  void postCreditReport({
-    provider: error.provider,
+}): Promise<CreditExhaustedError> {
+  if (input.provider === "xai") xaiOutageOpen = true;
+  const reportDelivered = await postCreditReport({
+    provider: input.provider,
     service: SERVICE,
     kind: "error",
-    status: error.status,
-    body: error.redactedBody,
+    status: input.status,
+    body: redactCreditBody(input.body),
     observed_at: resolveReporter().now().toISOString(),
   });
-  return error;
+  return new CreditExhaustedError({ ...input, reportDelivered });
 }
 
 export function noteXaiSucceeded(): void {
@@ -107,7 +117,7 @@ export function redactCreditBody(body: string, limit = REDACTED_BODY_LIMIT): str
   return redacted.length > limit ? redacted.slice(0, limit) : redacted;
 }
 
-export function cursorCreditExhausted(error: unknown): CreditExhaustedError | undefined {
+export async function cursorCreditExhausted(error: unknown): Promise<CreditExhaustedError | undefined> {
   if (isCreditExhaustedError(error)) return undefined;
   const code = readStringField(error, "code");
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : readStringField(error, "message");
