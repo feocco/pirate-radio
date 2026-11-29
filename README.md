@@ -130,7 +130,8 @@ names another Cursor model id. The extract agent does not open a pull request. O
 A successful cloud extract records the host fingerprint in
 `cloud-hosts.json`. That write does not open an adapter PR.
 
-To open a first-class host adapter PR later, without merging it:
+To open a declarative host-parser pull request later, without merging it.
+The agent commits parser data only and is not given runtime secrets.
 
 ```bash
 npm run cli -- propose-adapter "https://darioamodei.com/post/we-must-pace-the-frontier"

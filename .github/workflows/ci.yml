@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   test:
+    name: test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -29,17 +30,23 @@ jobs:
     env:
       PIRATE_RADIO_TEST_DATABASE_URL: postgres://pirate_radio:pirate_radio@127.0.0.1:5432/pirate_radio_test
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Parser policy
+        env:
+          PARSER_POLICY_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: npm run parsers:check
 
   qa:
-    name: Playwright
+    name: qa
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -59,15 +66,15 @@ jobs:
     env:
       PIRATE_RADIO_QA_DATABASE_URL: postgres://pirate_radio:pirate_radio@127.0.0.1:5432/pirate_radio_qa
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
@@ -81,7 +88,7 @@ jobs:
         run: npm run qa
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-qa
           path: |
@@ -89,3 +96,18 @@ jobs:
             output/qa/test-results
           if-no-files-found: ignore
           retention-days: 14
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          push: false
+          load: true
+          provenance: false
+          tags: pirate-radio:ci
