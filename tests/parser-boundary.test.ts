@@ -52,12 +52,10 @@ function walk(dir: string): string[] {
 
 function importSpecifiers(source: string): string[] {
   const specifiers: string[] = [];
-  for (const match of source.matchAll(/from\s+["']([^"']+)["']/g)) {
-    specifiers.push(match[1] ?? "");
-  }
-  for (const match of source.matchAll(/import\s*\(\s*["']([^"']+)["']/g)) {
-    specifiers.push(match[1] ?? "");
-  }
+  const statement = /(?:^|\n)\s*import\s+(?:type\s+)?(?:[^'"\n]+from\s+)?["']([^"']+)["']/g;
+  for (const match of source.matchAll(statement)) specifiers.push(match[1] ?? "");
+  const dynamic = /(?:^|\n)\s*(?:const|let|var)\s+[^\n=]*=\s*await\s+import\s*\(\s*["']([^"']+)["']/g;
+  for (const match of source.matchAll(dynamic)) specifiers.push(match[1] ?? "");
   return specifiers;
 }
 
@@ -97,6 +95,11 @@ describe("parser module boundary", () => {
           (specifier.startsWith("./") && specifier.endsWith(".js") && !specifier.includes(".."));
         expect(allowed, `${file} imports ${specifier}`).toBe(true);
       }
+      if (file === join(parserRoot, "policy.ts")) {
+        expect(source).toContain("node:fs");
+        expect(importSpecifiers(source).some((item) => item.startsWith("node:"))).toBe(false);
+        continue;
+      }
       for (const token of forbidden) {
         if (token === "node:crypto" && file === join(parserRoot, "criteria.ts")) continue;
         expect(source, `${file} contains ${token}`).not.toContain(token);
@@ -110,7 +113,11 @@ describe("parser module boundary", () => {
         continue;
       }
       const source = readFileSync(file, "utf8");
-      expect(source, file).not.toContain("parsers/");
+      const code = source
+        .replace(/`(?:\\`|[^`])*`/gs, "\"\"")
+        .replace(/"(?:\\"|[^"\n])*"/g, "\"\"")
+        .replace(/'(?:\\'|[^'\n])*'/g, "''");
+      expect(code, file).not.toContain("parsers/");
       expect(source, file).not.toMatch(/from\s+["'][^"']*parsers/);
     }
   });

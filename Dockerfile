@@ -11,6 +11,7 @@ COPY scripts/dev/*.sh ./scripts/dev/
 COPY scripts/dev/seed.mjs scripts/dev/harvest.mjs scripts/dev/harvest.d.mts scripts/dev/local-oidc.mjs ./scripts/dev/
 COPY scripts/dev/seed-assets/audio ./scripts/dev/seed-assets/audio
 COPY scripts/parsers ./scripts/parsers
+COPY scripts/ci ./scripts/ci
 RUN npm test && npm run build
 
 FROM mcr.microsoft.com/playwright:v1.60.0-noble

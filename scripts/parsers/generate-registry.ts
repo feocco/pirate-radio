@@ -26,7 +26,7 @@ export function generateRegistry(options: {
   return compiled;
 }
 
-function readDomainFiles(domainsDir: string): DomainSourceFile[] {
+export function readDomainFiles(domainsDir: string): DomainSourceFile[] {
   const files: DomainSourceFile[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {

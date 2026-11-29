@@ -55,8 +55,9 @@ login-required notification that opens the Tailnet-only reauth browser.
   without rewriting the queue.
 - `src/cloudHosts.ts`: durable `cloud-hosts.json` fingerprints after a
   successful cloud extract. `propose-adapter` and `POST /admin/propose-adapter`
-  launch a repo Cloud Agent that opens an adapter PR. That path is opt-in and
-  does not block the first listen. The agent must not merge.
+  launch a repo Cloud Agent that opens a declarative parser pull request and
+  does not merge it. The agent is not given runtime secrets. That path is
+  opt-in and does not block the first listen.
 - `src/notifications.ts`: stable mobile action IDs.
 - `src/haActions.ts`: Home Assistant WebSocket listener.
 - `src/workflow.ts`: article decision handling.

@@ -69,6 +69,8 @@ export interface CloudAgentCreateInput {
   cloud: {
     repos: CloudAgentRepoRef[];
     autoCreatePR?: boolean;
+    skipReviewerRequest?: boolean;
+    envVars?: Record<string, string>;
   };
 }
 
@@ -79,6 +81,14 @@ export function pirateRadioCloudCreateOptions(options: {
   return {
     repos: [{ url: options.repoUrl ?? PIRATE_RADIO_REPO_URL, startingRef: "main" }],
     ...(options.autoCreatePR ? { autoCreatePR: true } : {}),
+  };
+}
+
+export function hostAdapterCloudOptions(options: { repoUrl?: string } = {}): CloudAgentCreateInput["cloud"] {
+  return {
+    repos: [{ url: options.repoUrl ?? PIRATE_RADIO_REPO_URL, startingRef: "main" }],
+    autoCreatePR: true,
+    skipReviewerRequest: false,
   };
 }
 
@@ -328,15 +338,16 @@ export function buildHostAdapterPrompt(input: {
   fingerprint?: { anchors?: CloudExtractAnchors; selectors?: string[] };
 }): string {
   const lines = [
-    `Add a first-class Pirate Radio host adapter for ${input.host}.`,
+    `Add a declarative host parser for ${input.host}.`,
     "Open a pull request. Do not merge or enable auto-merge.",
+    "Do not hot-load the parser. It reaches the service only after a human merges the pull request.",
     "",
-    "Reuse the public HTML extract path in src/extractor.ts and src/browser.ts.",
-    "Follow the Substack/public fetch pattern, not Playwright, unless the host is paywalled.",
+    "Write only src/parsers/domains/<id>/parser.json, criteria.json, fixtures/<sha256>.html, and src/parsers/generated/registry.ts.",
+    "parser.json is selectors and cleanup rules. No executable code, network, filesystem, shell, eval, Function, or dynamic import.",
+    "Fetch sample pages without runtime secrets.",
+    "Do not read or forward XAI_API_KEY, X_API_BEARER_TOKEN, HA_LONG_LIVED_TOKEN, HOMELAB_FUNCTIONS_TOKEN, HA_URL, DATABASE_URL, PIRATE_RADIO_OIDC_CLIENT_SECRET, PWR_PROFILE_DIR, or PIRATE_RADIO_SERVICE_TOKEN.",
     "Do not scrape X. X Articles stay on the official Post lookup API.",
     "Do not add Mozilla Readability as a generic product path.",
-    "Keep validateArticleUrl, library sourceType, and the queue convert-url path in sync.",
-    "Cover the new host with focused tests.",
   ];
   if (input.sourceUrl) {
     lines.push(`Example URL from a successful cloud extract: ${input.sourceUrl}`);
@@ -431,10 +442,7 @@ export async function proposeHostAdapter(input: {
     return await withCloudAgentTimeout(async () => {
       agent = await createAgent({
         apiKey,
-        cloud: pirateRadioCloudCreateOptions({
-          repoUrl: input.repoUrl,
-          autoCreatePR: true,
-        }),
+        cloud: hostAdapterCloudOptions({ repoUrl: input.repoUrl }),
       });
       const run = await agent.send(
         buildHostAdapterPrompt({

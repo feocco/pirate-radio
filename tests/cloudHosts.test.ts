@@ -6,6 +6,7 @@ import { extractStoryFromUrl } from "../src/browser.js";
 import {
   buildHostAdapterPrompt,
   HOST_ADAPTER_TIMEOUT_MESSAGE,
+  hostAdapterCloudOptions,
   PIRATE_RADIO_REPO_URL,
   proposeHostAdapter,
   queueHostAdapterProposal,
@@ -77,59 +78,70 @@ describe("cloud host adapter factory", () => {
 
   test("propose-adapter launches a repo agent and does not merge", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "pirate-cloud-hosts-"));
-    await recordCloudHostExtract({
-      libraryDir: tempDir,
-      sourceUrl: "https://darioamodei.com/post/we-must-pace-the-frontier",
-      selectors: ["article"],
-    });
+    const previous = process.env.XAI_API_KEY;
+    process.env.XAI_API_KEY = "super-secret-value";
+    try {
+      await recordCloudHostExtract({
+        libraryDir: tempDir,
+        sourceUrl: "https://darioamodei.com/post/we-must-pace-the-frontier",
+        selectors: ["article"],
+      });
 
-    const send = vi.fn(async () => ({
-      wait: async () => ({
-        status: "finished" as const,
-        git: {
-          branches: [
-            {
-              repoUrl: PIRATE_RADIO_REPO_URL,
-              prUrl: "https://github.com/feocco/pirate-radio/pull/99",
-            },
-          ],
-        },
-      }),
-    }));
-    const createAgent: CloudAgentFactory = vi.fn(async () => ({
-      agentId: "bc-adapter",
-      send,
-      listArtifacts: async () => [],
-      downloadArtifact: async () => new Uint8Array(),
-      close: vi.fn(),
-    }));
+      const send = vi.fn(async () => ({
+        wait: async () => ({
+          status: "finished" as const,
+          git: {
+            branches: [
+              {
+                repoUrl: PIRATE_RADIO_REPO_URL,
+                prUrl: "https://github.com/feocco/pirate-radio/pull/99",
+              },
+            ],
+          },
+        }),
+      }));
+      const createAgent: CloudAgentFactory = vi.fn(async () => ({
+        agentId: "bc-adapter",
+        send,
+        listArtifacts: async () => [],
+        downloadArtifact: async () => new Uint8Array(),
+        close: vi.fn(),
+      }));
 
-    const result = await proposeHostAdapter({
-      hostOrUrl: "https://www.darioamodei.com/post/we-must-pace-the-frontier",
-      libraryDir: tempDir,
-      apiKey: "crsr_test",
-      createAgent,
-    });
+      const result = await proposeHostAdapter({
+        hostOrUrl: "https://www.darioamodei.com/post/we-must-pace-the-frontier",
+        libraryDir: tempDir,
+        apiKey: "crsr_test",
+        createAgent,
+      });
 
-    expect(createAgent).toHaveBeenCalledWith({
-      apiKey: "crsr_test",
-      cloud: {
-        repos: [{ url: PIRATE_RADIO_REPO_URL, startingRef: "main" }],
-        autoCreatePR: true,
-      },
-    });
-    const prompt = String(send.mock.calls.at(0)?.at(0) ?? "");
-    expect(prompt).toContain("Do not merge or enable auto-merge.");
-    expect(prompt).toContain("darioamodei.com");
-    expect(result).toEqual({
-      host: "darioamodei.com",
-      agentId: "bc-adapter",
-      prUrl: "https://github.com/feocco/pirate-radio/pull/99",
-    });
-    expect((await readCloudHostStore(tempDir)).hosts["darioamodei.com"]).toMatchObject({
-      adapterStatus: "requested",
-      adapterPrUrl: "https://github.com/feocco/pirate-radio/pull/99",
-    });
+      expect(createAgent).toHaveBeenCalledWith({
+        apiKey: "crsr_test",
+        cloud: hostAdapterCloudOptions(),
+      });
+      const payload = JSON.stringify(vi.mocked(createAgent).mock.calls[0]?.[0] ?? {});
+      expect(payload).not.toContain("super-secret-value");
+      expect(payload).not.toContain("XAI_API_KEY");
+      const prompt = String(send.mock.calls.at(0)?.at(0) ?? "");
+      expect(prompt).toContain("Do not merge or enable auto-merge.");
+      expect(prompt).toContain("Do not hot-load");
+      expect(prompt).toContain("src/parsers/domains/<id>/parser.json");
+      expect(prompt).toContain("XAI_API_KEY");
+      expect(prompt).not.toContain("src/extractor.ts");
+      expect(prompt).toContain("darioamodei.com");
+      expect(result).toEqual({
+        host: "darioamodei.com",
+        agentId: "bc-adapter",
+        prUrl: "https://github.com/feocco/pirate-radio/pull/99",
+      });
+      expect((await readCloudHostStore(tempDir)).hosts["darioamodei.com"]).toMatchObject({
+        adapterStatus: "requested",
+        adapterPrUrl: "https://github.com/feocco/pirate-radio/pull/99",
+      });
+    } finally {
+      if (previous === undefined) delete process.env.XAI_API_KEY;
+      else process.env.XAI_API_KEY = previous;
+    }
   });
 
   test("queueHostAdapterProposal returns before the agent wait finishes", async () => {
@@ -195,8 +207,10 @@ describe("cloud host adapter factory", () => {
       sourceUrl: "https://darioamodei.com/post/we-must-pace-the-frontier",
       fingerprint: { selectors: ["article"], anchors: { firstSentence: "Hello." } },
     });
-    expect(prompt).toContain("src/extractor.ts");
+    expect(prompt).toContain("src/parsers/domains/<id>/parser.json");
+    expect(prompt).toContain("fixtures/<sha256>.html");
     expect(prompt).toContain("Do not add Mozilla Readability");
+    expect(prompt).not.toContain("src/extractor.ts");
     expect(prompt).toContain("article");
     expect(prompt).toContain("Hello.");
   });

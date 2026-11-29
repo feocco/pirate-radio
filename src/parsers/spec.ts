@@ -1,5 +1,6 @@
 import { compile } from "css-select";
 import { AttributeAction, parse, SelectorType, type Selector as CssToken } from "css-what";
+import { codeBearingIssues } from "./policy.js";
 
 declare const selectorBrand: unique symbol;
 
@@ -94,6 +95,7 @@ export function parseParserSpec(raw: unknown): ParserSpecV1 {
   }
 
   const issues = new Issues();
+  for (const issue of codeBearingIssues(raw)) issues.add(issue.path, issue.message);
   rejectUnknown(raw, "", TOP_KEYS, issues);
 
   if (raw.schema !== SCHEMA) {

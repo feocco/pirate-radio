@@ -221,11 +221,14 @@ Agents do not deploy. Describe the rollout in the PR and leave it to Joe.
 Merging and deploying both need Joe's explicit approval relayed by Engineer
 Bot (see "Work policy" above).
 
-1. A merge to `main` runs `.github/workflows/container.yml`. The Dockerfile
-   build stage runs `npm test` and `npm run build`. The workflow then pushes
-   `ghcr.io/feocco/pirate-radio:latest` and `:sha-<short>`. Pull requests do
-   not publish images. A manual `workflow_dispatch` from another ref publishes
-   only a `sha-` tag, because `latest` is limited to the default branch.
+1. A merge to `main` runs `.github/workflows/ci.yml`: `npm test`, `npm run build`,
+   `npm run qa`, and a Docker image build that does not push. `.github/workflows/container.yml`
+   pushes `ghcr.io/feocco/pirate-radio:latest` and `:sha-<short>` only after that
+   CI run succeeds on the push to `main`, including the `test`, `qa`, and `image`
+   jobs. A skipped QA job or a skipped image build does not publish. Pull requests
+   do not publish images. A manual `workflow_dispatch` publishes only after CI
+   succeeded for that commit, and only a `sha-` tag when the ref is not the
+   default branch, because `latest` is limited to the default branch.
 2. `homelab-config` `services/pirate-radio/` owns runtime: Compose (pulls
    `:latest`, plus Postgres), non-secret `.env.config`, and the list of
    secrets rendered into the ignored runtime `.env` from GitHub Actions
@@ -243,8 +246,9 @@ Agents must not push to `main`, dispatch `Container` or `Deploy`, or run
 ### Phase 1 generated host parsers: security non-negotiables
 
 These bind any generated host-adapter or parser work (`propose-adapter` and
-its successors). They are requirements for Phase 1. Code does not enforce
-them yet, so each one needs its check before generated parsers ship.
+its successors). They are requirements for Phase 1. `npm run parsers:check`
+(`scripts/parsers/check-policy.ts`, also a CI step) enforces them, and
+`propose-adapter` opens the pull request without runtime secrets.
 
 - PR only. A generated parser reaches users only through a pull request that a
   human reviews and merges, followed by the normal image build and deploy. No
