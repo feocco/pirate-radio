@@ -38,3 +38,61 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # `npm run qa` was not in this workflow because the vitest job never installed
+  # Chromium and its Postgres service only created `pirate_radio_test`. The
+  # suite does not need xAI, Home Assistant, Authentik, or any repository
+  # secret: `npm run qa` builds the app, and tests/qa/stack.ts starts a dev-only
+  # OIDC issuer plus `serve` against a local fixture and a loopback xAI mock.
+  qa:
+    name: Playwright
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Throwaway credentials for an ephemeral CI-only database; not secrets.
+          POSTGRES_USER: pirate_radio
+          POSTGRES_PASSWORD: pirate_radio
+          POSTGRES_DB: pirate_radio_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pirate_radio"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PIRATE_RADIO_QA_DATABASE_URL: postgres://pirate_radio:pirate_radio@127.0.0.1:5432/pirate_radio_qa
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Reader QA
+        run: npm run qa
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-qa
+          path: |
+            output/qa/playwright-report
+            output/qa/test-results
+          if-no-files-found: ignore
+          retention-days: 14
