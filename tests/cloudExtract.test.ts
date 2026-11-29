@@ -15,6 +15,7 @@ import {
   PIRATE_RADIO_REPO_URL,
   pirateRadioCloudCreateOptions,
   normalizeExtractAnchors,
+  withCloudAgentTimeout,
   parseCloudExtractArtifact,
   pickStoryArtifactPath,
   type CloudAgentFactory,
@@ -429,5 +430,26 @@ describe("cloud extract contract", () => {
       ),
     ).rejects.toThrow(CLOUD_EXTRACT_TIMEOUT_MESSAGE);
     expect(close).toHaveBeenCalled();
+  });
+
+  test("a rejection that arrives after the timeout stays handled", async () => {
+    const late = new Error("abandoned cloud agent rejected");
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await expect(withCloudAgentTimeout(
+        () => new Promise((_resolve, reject) => {
+          setTimeout(() => reject(late), 40);
+        }),
+        { timeoutMs: 10, timeoutMessage: "cloud agent timed out" },
+      )).rejects.toThrow("cloud agent timed out");
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 });

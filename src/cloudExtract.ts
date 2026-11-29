@@ -72,7 +72,6 @@ export interface CloudAgentCreateInput {
   };
 }
 
-/** Attach pirate-radio so repo-scoped CURSOR_API_KEY values can create the agent. */
 export function pirateRadioCloudCreateOptions(options: {
   repoUrl?: string;
   autoCreatePR?: boolean;
@@ -131,6 +130,8 @@ export function decodeArtifactBytes(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("utf8");
 }
 
+function ignoreLateRejection(): void {}
+
 export async function withCloudAgentTimeout<T>(
   work: () => Promise<T>,
   options: { timeoutMs?: number; timeoutMessage?: string } = {},
@@ -139,9 +140,7 @@ export async function withCloudAgentTimeout<T>(
   const timeoutMessage = options.timeoutMessage ?? CLOUD_EXTRACT_TIMEOUT_MESSAGE;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pending = work();
-  pending.catch(() => {
-    // Keep a late reject from an abandoned create/send/wait from becoming unhandled.
-  });
+  pending.catch(ignoreLateRejection);
   try {
     return await Promise.race([
       pending,

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Wait until DATABASE_URL accepts connections with the configured app credentials.
-# Used by serve.sh so the CLI does not race start.sh role/database creation.
 set -euo pipefail
 
 DATABASE_URL="${DATABASE_URL:?DATABASE_URL is required}"

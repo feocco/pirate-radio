@@ -1,19 +1,3 @@
-// Dev/QA-only `node --import` preload for the reader QA harness.
-//
-// It wraps the global fetch of the process it is loaded into (the real built
-// `serve`) so the harness can run the full submit -> extract -> TTS -> reader
-// flow with no external network and no real xAI key:
-//
-//   - origins listed in PIRATE_RADIO_QA_ROUTES (JSON: {"https://api.x.ai":
-//     "http://127.0.0.1:PORT"}) are rewritten to their loopback target, keeping
-//     path, query, method, headers, and body;
-//   - loopback requests (local OIDC issuer, fixture feed) pass through;
-//   - every other request fails before it reaches the network.
-//
-// GUARDRAIL: refuses to load unless PIRATE_RADIO_DEV_STACK=1 and NODE_ENV is not
-// "production", and every route target must be loopback, so it can never
-// redirect a real deployment's traffic or credentials off-box.
-
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 function refuse(message) {

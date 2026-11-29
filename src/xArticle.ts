@@ -62,12 +62,6 @@ export function parseXPostUrl(url: URL): XPostUrl | undefined {
   return { canonicalUrl: canonical.toString(), postId: parts[2] };
 }
 
-/**
- * Fetch an X Article through the official Post lookup API.
- *
- * Requires an app-only bearer token supplied through `X_API_BEARER_TOKEN` or
- * `options.bearerToken`. Ordinary X posts without an Article are rejected.
- */
 export async function extractXArticleFromUrl(
   sourceUrl: string,
   options: ExtractXArticleOptions = {},

@@ -1,15 +1,5 @@
-// Local development OIDC provider for Cursor Cloud (and local) dev only.
-//
-// Pirate Radio's `serve` command requires an OpenID Connect issuer. Real
-// deployments use Authentik; this stub lets a cloud agent (or a developer
-// offline) exercise the full login + reader flow without a real IdP.
-//
-// SECURITY: dev-only. It auto-approves every authorize request and issues an
-// admin identity. Never point a production/homelab deployment at this issuer.
-//
 // openid-client v6 rejects plaintext-HTTP issuers (localhost included), so this
-// serves HTTPS with a self-signed cert generated on first run. The `serve`
-// process must set NODE_TLS_REJECT_UNAUTHORIZED=0 to trust it (see env.sh).
+// serves HTTPS with a self-signed cert generated on first run.
 import { createServer } from "node:https";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -17,10 +7,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
-import { buildSubjectAltName } from "../../dist/src/dev/oidcCert.js";
 
-// GUARDRAIL: this issuer auto-approves logins and mints an admin identity. It is
-// only allowed in the dev stack, never in a real deployment.
 if (process.env.PIRATE_RADIO_DEV_STACK !== "1" || process.env.NODE_ENV === "production") {
   console.error("[local-oidc] refusing to start: dev-only issuer. Set PIRATE_RADIO_DEV_STACK=1 and ensure NODE_ENV!=production (see scripts/dev/env.sh).");
   process.exit(1);
@@ -38,13 +25,13 @@ const USERNAME = process.env.LOCAL_OIDC_USERNAME ?? "demo.reader";
 const NAME = process.env.LOCAL_OIDC_NAME ?? "Demo Reader";
 const EMAIL = process.env.LOCAL_OIDC_EMAIL ?? "demo.reader@example.com";
 
-// GUARDRAIL: bind loopback only unless explicitly overridden, so the auto-approve
-// issuer is never exposed off-box.
 const LOOPBACK = HOST === "127.0.0.1" || HOST === "::1" || HOST === "localhost";
 if (!LOOPBACK && process.env.LOCAL_OIDC_ALLOW_NONLOOPBACK !== "1") {
   console.error(`[local-oidc] refusing to bind non-loopback host "${HOST}". Set LOCAL_OIDC_ALLOW_NONLOOPBACK=1 to override (not recommended).`);
   process.exit(1);
 }
+
+const { buildSubjectAltName } = await import("../../dist/src/dev/oidcCert.js");
 
 const devDir = process.env.PIRATE_RADIO_DEV_DIR ?? "/tmp/pirate-radio-dev";
 const keyPath = join(devDir, "oidc-key.pem");

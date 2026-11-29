@@ -190,7 +190,6 @@ describe("attachCastControl", () => {
     remote.prompt = async () => {
       remote.state = "connecting";
       remote.listeners.get("connecting")?.();
-      // Mimic Chrome clobbering local playback when the picker fails.
       audio.currentTime = 0;
       audio.paused = true;
       remote.state = "disconnected";
@@ -256,7 +255,6 @@ describe("attachCastControl", () => {
     remote.prompt = async () => {
       remote.state = "connecting";
       remote.listeners.get("connecting")?.();
-      // Connected remotes may report a different timeline; leave it alone.
       audio.currentTime = 1;
       audio.paused = false;
       remote.state = "connected";

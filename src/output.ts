@@ -29,7 +29,6 @@ export function storySlug(story: Pick<Story, "sourceUrl" | "title">): string {
       return sanitizeSlug(urlSlug);
     }
   } catch {
-    // Fall back to title below.
   }
 
   return sanitizeSlug(story.title);
