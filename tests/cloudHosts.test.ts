@@ -9,6 +9,7 @@ import {
   hostAdapterCloudOptions,
   PIRATE_RADIO_REPO_URL,
   proposeHostAdapter,
+  pendingHostAdapterProposals,
   queueHostAdapterProposal,
   type CloudAgentFactory,
 } from "../src/cloudExtract.js";
@@ -145,7 +146,8 @@ describe("cloud host adapter factory", () => {
   });
 
   test("queueHostAdapterProposal returns before the agent wait finishes", async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "pirate-cloud-hosts-"));
+    const libraryDir = await mkdtemp(join(tmpdir(), "pirate-cloud-hosts-"));
+    tempDir = libraryDir;
     let finish!: (value: { status: "finished" }) => void;
     const wait = new Promise<{ status: "finished" }>((resolve) => {
       finish = resolve;
@@ -157,23 +159,30 @@ describe("cloud host adapter factory", () => {
       close: vi.fn(),
     }));
 
-    const first = await queueHostAdapterProposal({
-      hostOrUrl: "https://slow.example/post/article",
-      libraryDir: tempDir,
-      apiKey: "crsr_test",
-      createAgent,
-    });
-    const second = await queueHostAdapterProposal({
-      hostOrUrl: "slow.example",
-      libraryDir: tempDir,
-      apiKey: "crsr_test",
-      createAgent,
-    });
+    try {
+      const first = await queueHostAdapterProposal({
+        hostOrUrl: "https://slow.example/post/article",
+        libraryDir,
+        apiKey: "crsr_test",
+        createAgent,
+      });
+      const second = await queueHostAdapterProposal({
+        hostOrUrl: "slow.example",
+        libraryDir,
+        apiKey: "crsr_test",
+        createAgent,
+      });
 
-    expect(first).toEqual({ ok: true, status: "queued", host: "slow.example" });
-    expect(second).toEqual({ ok: true, status: "processing", host: "slow.example" });
-    await vi.waitFor(() => expect(createAgent).toHaveBeenCalledTimes(1));
-    finish({ status: "finished" });
+      expect(first).toEqual({ ok: true, status: "queued", host: "slow.example" });
+      expect(second).toEqual({ ok: true, status: "processing", host: "slow.example" });
+      await vi.waitFor(() => expect(createAgent).toHaveBeenCalledTimes(1));
+    } finally {
+      finish({ status: "finished" });
+      // The queued proposal keeps writing this directory after the assertions return.
+      await pendingHostAdapterProposals();
+      await rm(libraryDir, { recursive: true, force: true });
+      if (tempDir === libraryDir) tempDir = undefined;
+    }
   });
 
   test("queueHostAdapterProposal returns an already opened PR without launching", async () => {
