@@ -370,7 +370,11 @@ export function buildHostAdapterPrompt(input: {
   return lines.join("\n");
 }
 
-const adapterHostsInFlight = new Set<string>();
+const adapterHostsInFlight = new Map<string, Promise<void>>();
+
+export function pendingHostAdapterProposals(): Promise<void> {
+  return Promise.all(adapterHostsInFlight.values()).then(() => undefined);
+}
 
 export type QueueHostAdapterProposalResult =
   | { ok: true; status: "queued" | "processing" | "opened"; host: string; prUrl?: string }
@@ -408,19 +412,19 @@ export async function queueHostAdapterProposal(input: {
     return { ok: true, status: "processing", host };
   }
 
-  adapterHostsInFlight.add(host);
-  void proposeHostAdapter({
+  const proposal = proposeHostAdapter({
     ...input,
     hostOrUrl: host,
     apiKey,
-  }).catch((error) => {
+  }).catch((error: unknown) => {
     console.error(
       `[pirate-radio] adapter agent failed for ${host}:`,
       error instanceof Error ? error.message : error,
     );
   }).finally(() => {
     adapterHostsInFlight.delete(host);
-  });
+  }).then(() => undefined);
+  adapterHostsInFlight.set(host, proposal);
 
   return { ok: true, status: "queued", host };
 }
