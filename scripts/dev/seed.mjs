@@ -68,6 +68,7 @@ async function seedFromFixtures(database, user) {
 
     let imagePath;
     let imageUrl;
+    let imageOrigin;
     if (spec.image) {
       const ext = extname(spec.image) || ".jpg";
       imagePath = join(imageDir, `${spec.slug}${ext}`);
@@ -107,6 +108,7 @@ async function seedFromFixtures(database, user) {
       textPath,
       imagePath,
       imageUrl,
+      imageOrigin,
       tagline: story.tagline,
       estimatedCostUsd: 0,
       wordCount: story.wordCount,

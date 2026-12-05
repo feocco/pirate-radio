@@ -103,7 +103,6 @@ const sharedCss = `
   .library { display: grid; gap: var(--space-4); margin: var(--space-4) auto var(--space-6); }
   .item { display: grid; grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: auto auto; gap: 0; padding: 0; border: 1px solid var(--rule-soft); background: var(--paper-raised); overflow: hidden; }
   .thumb { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 190px; object-fit: cover; background: var(--paper-sunken); border: 0; display: block; }
-  .thumb.placeholder { display: grid; place-items: center; color: var(--ink-faint); font-weight: 800; font-size: 28px; letter-spacing: .04em; }
   .item-body { grid-column: 2; grid-row: 1; min-width: 0; padding: var(--space-4); }
   .item h2 { font-size: var(--text-2xl); font-weight: 800; }
   .item h2 a { text-decoration: none; }
@@ -270,10 +269,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       return text(item.sourceName || "Unknown Source");
     }
 
-    function sourceInitials(item) {
-      const words = sourceName(item).split(/\\s+/).filter(Boolean);
-      const initials = words.length > 1 ? words[0][0] + words[1][0] : sourceName(item).slice(0, 2);
-      return initials.toUpperCase();
+    function localImageUrl(value) {
+      return typeof value === "string" && value.indexOf("/images/") === 0 ? value : "";
     }
 
     function populateSourceFilter(items) {
@@ -337,17 +334,13 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const section = document.createElement("section");
       section.className = "item";
 
-      let image;
-      if (item.imageUrl) {
-        image = document.createElement("img");
+      const src = localImageUrl(item.imageUrl);
+      const image = src ? document.createElement("img") : null;
+      if (image) {
         image.className = "thumb";
-        image.src = item.imageUrl;
         image.alt = "";
         image.loading = "lazy";
-      } else {
-        image = document.createElement("div");
-        image.className = "thumb placeholder";
-        image.textContent = sourceInitials(item);
+        image.src = src;
       }
 
       const content = document.createElement("div");
@@ -383,7 +376,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       footer.append(actions, playerHost);
       content.append(heading, meta);
       if (item.tagline) content.append(tagline);
-      section.append(image, content, footer);
+      if (image) section.append(image, content, footer);
+      else section.append(content, footer);
       root.append(section);
     }
 
@@ -743,6 +737,7 @@ export function renderArticleHtml(
   const blocks = story.contentBlocks?.length
     ? story.contentBlocks
     : story.text.split(/\n{2,}/).filter(Boolean).map((text) => ({ type: "paragraph", text }) as StoryContentBlock);
+  const heroSrc = libraryImageSrc(story.heroImageUrl) ?? libraryImageSrc(item.imageUrl);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -768,7 +763,7 @@ export function renderArticleHtml(
       <div>${identity.submittedBy ? `Submitted by ${escapeHtml(identity.submittedBy.username)}` : "Added automatically"}</div>
       <div>${identity.completedUsers?.length ? `Finished by ${identity.completedUsers.map((candidate) => escapeHtml(candidate.username)).join(", ")}` : "No finishes yet"}</div>
     </div>
-    ${story.heroImageUrl || item.imageUrl ? `<img class="hero-image" src="${escapeAttribute(story.heroImageUrl ?? item.imageUrl ?? "")}" alt="">` : ""}
+    ${heroSrc ? `<img class="hero-image" src="${escapeAttribute(heroSrc)}" alt="">` : ""}
     <section class="player-panel">
       <a class="readlink" href="/">Library</a>
       <a class="readlink secondary" href="${escapeAttribute(item.audioUrl)}" download="${escapeAttribute(item.slug)}.mp3">Download MP3</a>
@@ -963,6 +958,10 @@ function escapeHtml(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function libraryImageSrc(url: string | undefined): string | undefined {
+  return url?.startsWith("/images/") ? url : undefined;
 }
 
 function escapeAttribute(value: string): string {

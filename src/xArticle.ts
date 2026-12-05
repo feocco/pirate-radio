@@ -1,4 +1,5 @@
 import { creditExhausted } from "./credits.js";
+import { selectThumbnailCandidates } from "./thumbnails.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
 const X_API_BASE_URL = "https://api.x.com";
@@ -129,6 +130,11 @@ export async function extractXArticleFromUrl(
   const cover = payload.includes?.media?.find(
     (media) => media.media_key === article.cover_media,
   );
+  const thumbnailCandidates = selectThumbnailCandidates(
+    "",
+    parsedUrl.canonicalUrl,
+    cover?.url ?? cover?.preview_image_url,
+  );
   const authorAccount = payload.includes?.users?.find(
     (user) => user.id === payload.data?.author_id,
   );
@@ -141,7 +147,8 @@ export async function extractXArticleFromUrl(
     title,
     author,
     tagline: article.preview_text?.trim() || undefined,
-    heroImageOriginalUrl: cover?.url ?? cover?.preview_image_url,
+    heroImageOriginalUrl: thumbnailCandidates[0]?.url,
+    thumbnailCandidates: thumbnailCandidates.length > 0 ? thumbnailCandidates : undefined,
     contentBlocks,
     text,
     wordCount: text.split(/\s+/).length,

@@ -1,3 +1,14 @@
+export const pageThumbnailOrigins = ["og", "twitter", "jsonld", "image_src", "article", "override"] as const;
+export const thumbnailOrigins = [...pageThumbnailOrigins, "generated", "placeholder"] as const;
+
+export type PageThumbnailOrigin = (typeof pageThumbnailOrigins)[number];
+export type ThumbnailOrigin = (typeof thumbnailOrigins)[number];
+
+export interface ThumbnailCandidate {
+  url: string;
+  origin: PageThumbnailOrigin;
+}
+
 export interface Story {
   sourceUrl: string;
   title: string;
@@ -6,6 +17,9 @@ export interface Story {
   heroImageOriginalUrl?: string;
   heroImagePath?: string;
   heroImageUrl?: string;
+  thumbnailCandidates?: ThumbnailCandidate[];
+  imageOrigin?: ThumbnailOrigin;
+  imageGenerated?: boolean;
   sectionTitles?: string[];
   contentBlocks?: StoryContentBlock[];
   text: string;

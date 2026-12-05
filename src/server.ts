@@ -46,7 +46,7 @@ import {
   writeState,
   type PirateRadioState,
 } from "./state.js";
-import { createTtsProvider } from "./tts/index.js";
+import { createTtsProvider, createXaiImageGenerator } from "./tts/index.js";
 import {
   createCustomTextAudio,
   handleArticleDecision,
@@ -291,6 +291,7 @@ export class PirateRadioService {
           }),
         synthesize: providerSynthesizer(createTtsProvider()),
         enableAlignment: this.options.config.enableAlignment,
+        generateThumbnail: createXaiImageGenerator(),
       }).finally(() => writeState(this.options.config.statePath, state));
       console.log(`[pirate-radio] decision ${decision} for ${slug}: ${result.status}`);
       return { ok: true, result };
@@ -592,6 +593,7 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
           libraryDir: options.config.libraryDir,
           synthesize: providerSynthesizer(provider),
           enableAlignment: options.config.enableAlignment,
+          generateThumbnail: createXaiImageGenerator(),
         })
           .then(async (result) => {
             await options.store.updateSubmission(submission.id, "succeeded", { slug: result.libraryItem.slug });
@@ -732,6 +734,7 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
           readArticle: (articleUrl) => extractStoryFromUrl(articleUrl),
           regenerateAudio,
           synthesize: provider ? providerSynthesizer(provider) : undefined,
+          generateThumbnail: createXaiImageGenerator(),
         });
         if (notify && result.libraryItem) {
           await sendNotification(

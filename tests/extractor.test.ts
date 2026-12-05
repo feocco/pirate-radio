@@ -21,9 +21,15 @@ describe("extractStoryFromHtml", () => {
       ].join("\n\n"),
     );
     expect(story.tagline).toBe("A visible article tagline with the article's full deck.");
-    expect(story.heroImageOriginalUrl).toContain("substack-post-media.s3.amazonaws.com");
-    expect(story.heroImageOriginalUrl).toContain("hero.png");
-    expect(story.heroImageOriginalUrl).not.toContain("recommendation.png");
+    expect(story.heroImageOriginalUrl).toBe("https://cdn.example.com/fallback.png");
+    expect(story.thumbnailCandidates?.map((candidate) => candidate.url)).toEqual([
+      "https://cdn.example.com/fallback.png",
+      "https://cdn.example.com/body-chart.png",
+      "https://substack-post-media.s3.amazonaws.com/hero.png",
+    ]);
+    expect(story.thumbnailCandidates?.map((candidate) => candidate.url)).not.toContain(
+      "https://cdn.example.com/recommendation.png",
+    );
     expect(story.sectionTitles).toEqual(["Enter: The Test Section", "American Test Redux"]);
     expect(story.contentBlocks).toEqual([
       { type: "heading", text: "Enter: The Test Section" },

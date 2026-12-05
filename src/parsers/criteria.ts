@@ -29,7 +29,8 @@ export type AcceptanceGate =
   | "first_words"
   | "last_words"
   | "phrases_ordered"
-  | "no_script_or_raw_html";
+  | "no_script_or_raw_html"
+  | "has_thumbnail";
 
 export interface ExtractionMetadata {
   author?: string;
@@ -58,6 +59,7 @@ const GATES: readonly AcceptanceGate[] = [
   "last_words",
   "phrases_ordered",
   "no_script_or_raw_html",
+  "has_thumbnail",
 ];
 export const fixtureBytesMax = 1_000_000;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -200,6 +202,7 @@ function judgeExample(
     ],
     ["phrases_ordered", phraseDetail],
     ["no_script_or_raw_html", markup.length > 0 ? markup.map((issue) => issue.detail).join("; ") : undefined],
+    ["has_thumbnail", thumbnailDetail(parsed.heroImageUrl)],
   ]);
 
   return GATES.map((gate) => {
@@ -212,6 +215,17 @@ function judgeExample(
     if (detail !== undefined) row.detail = detail;
     return row;
   });
+}
+
+function thumbnailDetail(url: string | undefined): string | undefined {
+  if (!url) return "no thumbnail";
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return undefined;
+  } catch {
+    return "thumbnail is not an http(s) URL";
+  }
+  return "thumbnail is not an http(s) URL";
 }
 
 function reportMetadata(parsed: ParsedArticle, story: ReturnType<typeof toStory>): ExtractionMetadata {

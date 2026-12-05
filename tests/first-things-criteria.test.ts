@@ -15,7 +15,7 @@ const phrases = ["might warn off potential invaders.", "confronting a dragon rep
 const filler = "redacted";
 
 describe("First Things acceptance example", () => {
-  test("the redacted fixture passes the five gates and keeps only the pinned words", () => {
+  test("the redacted fixture passes the six gates and keeps only the pinned words", () => {
     const criteria = parseParserCriteria(JSON.parse(readFileSync(join(domainDir, "criteria.json"), "utf8")));
     expect(criteria.parserId).toBe("first-things");
     expect(criteria.host).toBe("firstthings.com");
@@ -67,7 +67,9 @@ describe("First Things acceptance example", () => {
       { example: 0, gate: "last_words", ok: true },
       { example: 0, gate: "phrases_ordered", ok: true },
       { example: 0, gate: "no_script_or_raw_html", ok: true },
+      { example: 0, gate: "has_thumbnail", ok: true },
     ]);
+    expect(report.metadata[0]?.heroImageUrl).toBe("https://cdn.example/voyages-cover.jpg");
     expect(report.metadata[0]).not.toHaveProperty("author");
     expect(report.metadata[0]?.wordCount).toBeLessThan(40);
 

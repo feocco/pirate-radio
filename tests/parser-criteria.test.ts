@@ -128,6 +128,7 @@ function expectOnlyGate(report: ReturnType<typeof evaluateCriteria>, gate: Accep
     "last_words",
     "phrases_ordered",
     "no_script_or_raw_html",
+    "has_thumbnail",
   ]);
   for (const row of report.gates) {
     if (row.gate === gate) {
@@ -255,7 +256,7 @@ describe("parseParserCriteria", () => {
 });
 
 describe("evaluateCriteria", () => {
-  test("passes the five gates for one example and reports story metadata", () => {
+  test("passes the six gates for one example and reports story metadata", () => {
     const html = article();
     const example = exampleFor(html);
     const parsedSpec = spec();
@@ -283,6 +284,7 @@ describe("evaluateCriteria", () => {
       { example: 0, gate: "last_words", ok: true },
       { example: 0, gate: "phrases_ordered", ok: true },
       { example: 0, gate: "no_script_or_raw_html", ok: true },
+      { example: 0, gate: "has_thumbnail", ok: true },
     ]);
     expect(report.metadata).toEqual([
       {
@@ -426,14 +428,21 @@ describe("evaluateCriteria", () => {
 
     const parsed = runParser(parsedSpec, html, pageUrl);
     expect(checkInvariants(parsed).map((issue) => issue.code)).toContain("script_text");
-    expect(report.gates.every((row) => row.ok)).toBe(true);
+    expect(report.gates.find((row) => row.gate === "has_thumbnail")).toEqual({
+      example: 0,
+      gate: "has_thumbnail",
+      ok: false,
+      detail: "no thumbnail",
+    });
+    expect(report.gates.filter((row) => row.gate !== "has_thumbnail").every((row) => row.ok)).toBe(true);
     expect(report.metadata[0]).toMatchObject({
       author: "javascript:alert(2)",
       publishedAt: "javascript:alert(4)",
-      heroImageUrl: "javascript:alert(1)",
       imageCount: 1,
     });
-    expect(bareReport.gates.every((row) => row.ok)).toBe(true);
+    expect(report.metadata[0]).not.toHaveProperty("heroImageUrl");
+    expect(bareReport.gates.find((row) => row.gate === "has_thumbnail")?.ok).toBe(false);
+    expect(bareReport.gates.filter((row) => row.gate !== "has_thumbnail").every((row) => row.ok)).toBe(true);
     expect(bareReport.metadata[0]).toEqual({
       wordCount: report.metadata[0]?.wordCount,
       characterCount: report.metadata[0]?.characterCount,

@@ -1,5 +1,10 @@
 const TTS_USD_PER_MILLION_CHARS = 15;
+const IMAGE_USD = 0.02;
 const DEFAULT_BUDGET_USD = 1;
+
+export function estimateImageCost(): number {
+  return IMAGE_USD;
+}
 
 export function estimateTtsCost(characterCount: number): number {
   return (characterCount / 1_000_000) * TTS_USD_PER_MILLION_CHARS;

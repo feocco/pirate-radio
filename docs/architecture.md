@@ -27,7 +27,7 @@ filter.
    for a Story JSON artifact, and then uses the same story-to-TTS path.
    Custom text entries skip extraction and create a story object directly from
    title/body.
-6. Cache article art locally when available, synthesize MP3 audio through the
+6. Store a local thumbnail for every article. `src/thumbnails.ts` uses the page image when one exists, and otherwise asks the xAI client for a picture. The reader loads only files under `/images/`. Synthesize MP3 audio through the
    selected TTS provider, and optionally write word-timing alignment JSON.
 7. Write story JSON, text, MP3, cached image, and a library manifest.
 8. Send a ready notification with a direct link to the generated article page.

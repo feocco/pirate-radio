@@ -26,7 +26,7 @@ Follow this order. A later step does not count as proof of an earlier step you s
 | 5. Article | `npm run verify:drive -- article` | `<evidenceDir>/article.png` shows the generalist title, the opening sentence, and a player duration that is not `00:00`. |
 | 6. Queue page | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the paste form and `Inside Micron's Attempts` with `Convert` still unclicked. `<evidenceDir>/queue.json` and `<evidenceDir>/submissions.json` match that page. |
 | 7. Queue conversion | `npm run qa` | Playwright reports the Harbor Lights fixture title, body, and player. Screenshot is `output/qa/test-results/**/reader-article.png`. |
-| 8. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all five gates on the committed fixture. |
+| 8. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all six gates on the committed fixture. |
 | 9. Cleanup | `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` | Those two pids are gone, the database named in the state file is dropped, the scratch directory is gone, and the evidence directory is still there. |
 
 `npm run verify:drive -- all` runs steps 3 through 6 in one browser session. Run steps 7 and 8 yourself. They do not use the scratch service.
@@ -80,7 +80,7 @@ Parser criteria do not need a server:
 npm test -- tests/first-things-criteria.test.ts
 ```
 
-That test calls `evaluateCriteria` in `src/parsers/criteria.ts` on `src/parsers/domains/first-things/fixtures/2d74b9d666a4fc56265811332fdb1fb4c3ca2e1fde16c0f44c4d8694de7ad10e.html`. The gates are `title`, `first_words`, `last_words`, `phrases_ordered`, and `no_script_or_raw_html`.
+That test calls `evaluateCriteria` in `src/parsers/criteria.ts` on `src/parsers/domains/first-things/fixtures/b9db0273c49ba2f9b6c6d1f858cd6061f845cae117785053b95c3107947f29b1.html`. The gates are `title`, `first_words`, `last_words`, `phrases_ordered`, `no_script_or_raw_html`, and `has_thumbnail`.
 
 Do not click `Convert`, `Convert URL`, `Convert Text`, `Delete article`, or `Propose adapter PR` on the scratch stack. Those actions can call xAI, a public site, or the Cursor API, or archive a library item.
 

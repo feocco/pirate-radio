@@ -142,6 +142,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     await toggles.nth(3).waitFor();
     await page.waitForTimeout(QUIET_MS);
     expect(await titles.allTextContents()).toEqual(["Charlie", "Bravo", "Alpha", "Gap"]);
+    expect(await page.locator("img.thumb").count()).toBe(0);
+    expect(await page.locator(".thumb.placeholder").count()).toBe(0);
     expect(await visibleToggles()).toBe(4);
     expect(await idleClocks(page), "idle durations").toEqual(idleDurations);
     expect(await forwardSeekDisabled(page), "idle seek stays off").toEqual([true, true, true, true]);

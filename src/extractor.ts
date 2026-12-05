@@ -1,3 +1,4 @@
+import { selectThumbnailCandidates } from "./thumbnails.js";
 import type { Story, StoryContentBlock, StoryContentBlockType } from "./types.js";
 
 const BLOCKED_TEXT_PATTERNS = [
@@ -52,13 +53,12 @@ export function extractStoryFromHtml(html: string, sourceUrl: string): Story {
     .filter((block) => block.type === "heading")
     .map((block) => block.text);
   const text = contentBlocks.map((block) => block.text).join("\n\n");
-
-  return {
+  const thumbnailCandidates = selectThumbnailCandidates(html, sourceUrl);
+  const story: Story = {
     sourceUrl,
     title,
     author: extractAuthor(html),
     tagline: extractTagline(html),
-    heroImageOriginalUrl: extractHeroImageUrl(html, sourceUrl),
     sectionTitles,
     contentBlocks,
     text,
@@ -66,6 +66,10 @@ export function extractStoryFromHtml(html: string, sourceUrl: string): Story {
     characterCount: text.length,
     extractedAt: new Date().toISOString(),
   };
+  const hero = thumbnailCandidates[0];
+  if (hero) story.heroImageOriginalUrl = hero.url;
+  if (thumbnailCandidates.length > 0) story.thumbnailCandidates = thumbnailCandidates;
+  return story;
 }
 
 function extractAuthor(html: string): string | undefined {
@@ -122,39 +126,11 @@ function extractHeroExcerpt(html: string): string | undefined {
   return match?.[1] ? cleanText(match[1]) : undefined;
 }
 
-function extractHeroImageUrl(html: string, sourceUrl: string): string | undefined {
-  const coverImageTag = Array.from(html.matchAll(/<img\b[^>]*>/gi), (match) => match[0]).find((tag) =>
-    (attributeValue(tag, "class") ?? "").includes("cover-image"),
-  );
-  const fallback =
-    (coverImageTag ? attributeValue(coverImageTag, "currentSrc") ?? attributeValue(coverImageTag, "src") : undefined) ??
-    metaContent(html, "property", "og:image") ??
-    metaContent(html, "name", "twitter:image");
-  if (!fallback) {
-    return undefined;
-  }
-  const absoluteUrl = new URL(decodeHtml(fallback), sourceUrl).toString();
-  return unwrapNextImageUrl(absoluteUrl);
-}
-
 function metaContent(html: string, attributeName: "name" | "property", expectedValue: string): string | undefined {
   const tag = Array.from(html.matchAll(/<meta\b[^>]*>/gi), (match) => match[0]).find(
     (candidate) => attributeValue(candidate, attributeName) === expectedValue,
   );
   return tag ? attributeValue(tag, "content") : undefined;
-}
-
-function unwrapNextImageUrl(imageUrl: string): string {
-  try {
-    const url = new URL(imageUrl);
-    const nested = url.searchParams.get("url");
-    if (nested) {
-      return decodeHtml(nested);
-    }
-  } catch {
-    return imageUrl;
-  }
-  return imageUrl;
 }
 
 function attributeValue(tag: string, name: string): string | undefined {

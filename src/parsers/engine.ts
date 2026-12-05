@@ -2,7 +2,8 @@ import { selectAll } from "css-select";
 import { isTag, isText, type ChildNode, type Document, type Element } from "domhandler";
 import { removeElement } from "domutils";
 import { parseDocument } from "htmlparser2";
-import type { Story } from "../types.js";
+import { selectThumbnailCandidates } from "../thumbnailSelect.js";
+import type { Story, ThumbnailCandidate } from "../types.js";
 import type { AllowedAttr, BlockKind, FieldRule, ParserSpecV1, TextCleanup, TextMatch } from "./spec.js";
 
 export interface ParsedArticle {
@@ -10,6 +11,7 @@ export interface ParsedArticle {
   byline?: string;
   publishedAt?: string;
   heroImageUrl?: string;
+  thumbnailCandidates?: ThumbnailCandidate[];
   blocks: Array<{ kind: Exclude<BlockKind, "image">; text: string }>;
   images: Array<{ src: string; alt?: string }>;
 }
@@ -61,7 +63,8 @@ export function runParser(spec: ParserSpecV1, html: string, pageUrl: string): Pa
   const title = readField(document, spec.title, pageUrl, false) ?? "";
   const byline = readField(document, spec.byline, pageUrl, false);
   const publishedAt = readField(document, spec.publishedAt, pageUrl, false);
-  const heroImageUrl = readField(document, spec.heroImage, pageUrl, true);
+  const thumbnailCandidates = selectThumbnailCandidates(html, pageUrl, readField(document, spec.heroImage, pageUrl, true));
+  const heroImageUrl = thumbnailCandidates[0]?.url;
   const roots = queryAll(spec.body.root, document);
   if (roots.length !== 1) {
     throw new ParserRunError(`body.root matched ${roots.length} elements; it must match exactly one`);
@@ -85,6 +88,7 @@ export function runParser(spec: ParserSpecV1, html: string, pageUrl: string): Pa
   if (byline) parsed.byline = byline;
   if (publishedAt) parsed.publishedAt = publishedAt;
   if (heroImageUrl) parsed.heroImageUrl = heroImageUrl;
+  if (thumbnailCandidates.length > 0) parsed.thumbnailCandidates = thumbnailCandidates;
   return parsed;
 }
 
@@ -103,6 +107,9 @@ export function toStory(parsed: ParsedArticle, sourceUrl: string, now: Date): St
   };
   if (parsed.byline) story.author = parsed.byline;
   if (parsed.heroImageUrl) story.heroImageOriginalUrl = parsed.heroImageUrl;
+  if (parsed.thumbnailCandidates && parsed.thumbnailCandidates.length > 0) {
+    story.thumbnailCandidates = parsed.thumbnailCandidates;
+  }
   if (sectionTitles.length > 0) story.sectionTitles = sectionTitles;
   return story;
 }

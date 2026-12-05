@@ -106,6 +106,11 @@ describe("reader page", () => {
     expect(html).toContain("Newest conversion");
     expect(html).toContain("Article date");
     expect(html).toContain("item.imageUrl");
+    expect(html).toContain('image.className = "thumb"');
+    expect(html).not.toContain("thumb placeholder");
+    expect(html).not.toContain("fallbackThumbSrc");
+    expect(html).not.toContain("data:image/svg");
+    expect(html).toContain('value.indexOf("/images/") === 0');
     expect(html).toContain('content.className = "item-body"');
     expect(html).toContain('playerHost.className = "media-player compact"');
     expect(html).toContain('footer.className = "card-player-footer"');
@@ -184,6 +189,7 @@ describe("reader page", () => {
     expect(html).toContain(serialized);
     expect(html).not.toContain(hostile);
     expect(html).not.toContain("</script><img");
+    expect(html).not.toContain('src="https://evil.example/cover.png"');
     expect(html).toContain("const title = escapePlayerText(track.title)");
     expect(html).toContain("const artist = escapePlayerText(track.sourceName)");
     expect(html).toContain("trustedCoverUrl(track.coverUrl)");

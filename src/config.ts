@@ -26,6 +26,7 @@ export interface PirateRadioConfig {
   adminGroup: string;
   sessionLifetimeHours: number;
   cursorApiKey?: string;
+  xaiApiKey?: string;
 }
 
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadioConfig {
@@ -62,6 +63,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadio
     adminGroup: env.PIRATE_RADIO_ADMIN_GROUP ?? "pirate-radio-admins",
     sessionLifetimeHours: Number(env.PIRATE_RADIO_SESSION_HOURS ?? 24),
     cursorApiKey: env.CURSOR_API_KEY?.trim() || undefined,
+    xaiApiKey: env.XAI_API_KEY?.trim() || undefined,
   };
 }
 

@@ -11,7 +11,7 @@ export function isXaiCreditExhausted(status: number, body: string): boolean {
   return (status === 403 || status === 429) && XAI_CREDIT_PHRASE.test(body);
 }
 
-export async function mapXaiHttpError(operation: "tts" | "stt", status: number, body: string): Promise<Error> {
+export async function mapXaiHttpError(operation: "tts" | "stt" | "image", status: number, body: string): Promise<Error> {
   const snippet = redactCreditBody(body, XAI_ERROR_BODY_LIMIT);
   if (snippet.length > 0) {
     console.error(`xAI ${operation} ${status}: ${snippet}`);

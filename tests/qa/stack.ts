@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import sharp from "sharp";
 import { createServer, type RequestListener, type Server } from "node:http";
 import { get as httpsGet } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -50,6 +51,9 @@ export async function startQaStack(): Promise<QaStack> {
   const databaseUrl = process.env.PIRATE_RADIO_QA_DATABASE_URL ?? DEFAULT_QA_DATABASE_URL;
   const libraryDir = await mkdtemp(join(tmpdir(), "pirate-radio-qa-"));
   const articleHtml = await readFile(join(repoRoot, "tests/fixtures/qa-article.html"), "utf8");
+  const harborJpeg = await sharp({
+    create: { width: 640, height: 400, channels: 3, background: { r: 36, g: 64, b: 82 } },
+  }).jpeg().toBuffer();
   const feedXml = await readFile(join(repoRoot, "tests/fixtures/hyperdimensional-feed.xml"), "utf8");
   const xaiRequests: XaiRequest[] = [];
   const processes: LoggedProcess[] = [];
@@ -67,6 +71,8 @@ export async function startQaStack(): Promise<QaStack> {
       const path = new URL(request.url ?? "/", "http://fixture").pathname;
       if (request.method === "GET" && /^\/p\/[a-z0-9-]+$/.test(path)) {
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(articleHtml);
+      } else if (request.method === "GET" && path === "/images/harbor.jpg") {
+        response.writeHead(200, { "content-type": "image/jpeg" }).end(harborJpeg);
       } else if (request.method === "GET" && path === "/feed.xml") {
         response.writeHead(200, { "content-type": "application/rss+xml" }).end(feedXml);
       } else {

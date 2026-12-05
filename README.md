@@ -137,6 +137,16 @@ The agent commits parser data only and is not given runtime secrets.
 npm run cli -- propose-adapter "https://darioamodei.com/post/we-must-pace-the-frontier"
 ```
 
+Every library card stores its picture under the library `images/` directory.
+A page with no picture uses the same xAI client as speech. `backfill-thumbnails`
+fills articles that do not have one. `--dry-run` prints `skipped`, `found`,
+`generated`, `failed`, and `deferred` counts and does not write files or call
+image generation.
+
+```bash
+npm run cli -- backfill-thumbnails --dry-run
+```
+
 Admins can send the same request from `/admin` to `POST /admin/propose-adapter`.
 
 ## Generate Audio
