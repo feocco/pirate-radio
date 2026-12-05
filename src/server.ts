@@ -5,6 +5,11 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { contentTypeForAsset } from "./assets.js";
 import {
+  addArticlePreviewEnabled,
+  addArticleVariantFromQuery,
+  buildArticlePreview,
+} from "./addArticle.js";
+import {
   buildBacklogItems,
   queueBacklogConversion,
   queueBacklogUrlConversion,
@@ -451,7 +456,11 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       return;
     }
     if (request.method === "GET" && url.pathname === "/") {
-      html(response, renderReaderHtml(principal.user, options.config.identitySettingsUrl));
+      html(response, renderReaderHtml(
+        principal.user,
+        options.config.identitySettingsUrl,
+        addArticleVariantFromQuery(url.searchParams.get("add")),
+      ));
       return;
     }
     if (request.method === "GET" && (url.pathname === "/queue" || url.pathname === "/backlog")) {
@@ -563,6 +572,20 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
           status: "invalid_url",
           error: "Enter a valid URL.",
         });
+      }
+      return;
+    }
+    if (request.method === "POST" && url.pathname === "/queue/preview") {
+      if (!addArticlePreviewEnabled()) {
+        json(response, 404, { error: "not_found" });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request);
+        const preview = await buildArticlePreview(String(body.url ?? ""), extractStoryFromUrl);
+        json(response, preview.status, preview.body);
+      } catch {
+        json(response, 400, { ok: false, error: "Enter a valid URL." });
       }
       return;
     }

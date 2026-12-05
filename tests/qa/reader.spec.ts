@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { QA_XAI_KEY, startQaStack, UNSUPPORTED_SERVICE_TOKEN, type QaStack } from "./stack.js";
 
 const TITLE = "Harbor Lights After Midnight";
@@ -9,6 +9,7 @@ const PROCESSING_TIMEOUT_MS = 60_000;
 interface SubmissionRow {
   slug?: string;
   status: string;
+  type?: string;
   sourceUrl?: string;
   error?: string;
 }
@@ -136,3 +137,76 @@ test("bots authenticate only with an OIDC browser-session cookie, never a bearer
   }
   console.log("[qa] PASS bot-auth: bearer/x-api-key/PIRATE_RADIO_SERVICE_TOKEN rejected (401); session cookie accepted; writes need Origin (403 without); logout revokes");
 });
+
+test.describe("draft add article previews", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("the default library and the queue page do not show a draft add control", async ({ page }) => {
+    await page.goto(`${stack.baseUrl}/auth/login?returnTo=/`);
+    await expect(page).toHaveURL(`${stack.baseUrl}/`);
+    await expect(page.locator("#library")).toBeVisible();
+    await expect(page.locator("#add-form")).toHaveCount(0);
+    await page.goto(`${stack.baseUrl}/?add=nope`);
+    await expect(page.locator("#library")).toBeVisible();
+    await expect(page.locator("#add-form")).toHaveCount(0);
+    await page.goto(`${stack.baseUrl}/queue`);
+    await expect(page.locator("#article-url")).toBeVisible();
+    await expect(page.locator("#queue-url")).toBeVisible();
+    await expect(page.locator("#add-form")).toHaveCount(0);
+  });
+
+  test("option A opens from the keyboard, previews the fixture, and queues it", async ({ page }) => {
+    await queueFixtureFromLibrary(page, "a");
+  });
+
+  test("option B pastes from the clipboard chip, previews the fixture, and queues it", async ({ page }) => {
+    await queueFixtureFromLibrary(page, "b");
+  });
+
+  test("option C opens the sheet, previews the fixture, and queues it", async ({ page }) => {
+    await queueFixtureFromLibrary(page, "c");
+  });
+});
+
+async function queueFixtureFromLibrary(page: Page, variant: "a" | "b" | "c") {
+  const slug = `harbor-${variant}-${Date.now().toString(36)}`;
+  const articleUrl = stack.fixtureArticleUrl(slug);
+  await page.goto(`${stack.baseUrl}/auth/login?returnTo=${encodeURIComponent(`/?add=${variant}`)}`);
+  await expect(page).toHaveURL(`${stack.baseUrl}/?add=${variant}`);
+  await expect(page.locator("#library")).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (variant === "a") await page.keyboard.press("Control+k");
+  if (variant === "c") {
+    await expect(page.locator("#add-open")).toBeInViewport();
+    await page.click("#add-open");
+  }
+  await expect(page.locator("#add-url")).toBeVisible();
+  await expect(page.locator("#add-clipboard")).toBeVisible();
+  if (variant !== "b") {
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#add-dialog")).toBeHidden();
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  if (variant === "a") await page.keyboard.press("Control+k");
+  if (variant === "c") await page.click("#add-open");
+  await expect(page.locator("#add-clipboard")).toBeVisible();
+  await page.evaluate(async (url) => navigator.clipboard.writeText(url), articleUrl);
+  await page.click("#add-clipboard");
+  await expect(page.locator("#add-preview-title")).toHaveText(TITLE, { timeout: 15_000 });
+  await expect(page.locator("#add-preview-site")).toHaveText("Pirate Radio Qa");
+  await expect(page.locator("#add-preview-meta")).toContainText("Quinn Fixture");
+  await expect(page.locator("#add-preview")).not.toContainText(FIRST_PARAGRAPH);
+  await page.click("#add-submit");
+  await expect(page.locator("#add-status")).toHaveText(/^(Queued|Already processing|Already in the library)\./);
+  await expect(page.locator("#add-activity")).toContainText(TITLE);
+  await expect(page.locator("#add-activity")).toContainText(/Queued|Processing|Succeeded/);
+
+  const response = await page.request.get(`${stack.baseUrl}/submissions.json`);
+  const body = (await response.json()) as { items: SubmissionRow[] };
+  const row = body.items.find((item) => item.sourceUrl === articleUrl);
+  expect(row?.type).toBe("url");
+  expect(row?.status).toMatch(/^(queued|processing|succeeded)$/);
+  console.log(`[qa] PASS add-preview ${variant} slug=${slug} status=${row?.status}`);
+}
