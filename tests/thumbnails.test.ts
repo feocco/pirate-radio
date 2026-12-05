@@ -163,9 +163,20 @@ describe("ensureArticleThumbnail", () => {
       expect(prompt).toContain("No text");
       expect(outcome.action).toBe("generated");
       expect(outcome.thumbnail).toMatchObject({ origin: "generated", generated: true });
-      const marked = await sharp(await readFile(outcome.thumbnail!.imagePath)).raw().toBuffer();
-      const plain = await sharp(source).resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).raw().toBuffer();
-      expect(marked.subarray(marked.length - 3)[0]).toBeGreaterThan(plain.subarray(plain.length - 3)[0] ?? 0);
+      const marked = await sharp(await readFile(outcome.thumbnail!.imagePath)).raw().toBuffer({ resolveWithObject: true });
+      const plain = await sharp(source)
+        .resize({ width: marked.info.width, height: marked.info.height, fit: "fill" })
+        .raw()
+        .toBuffer();
+      const mark = Math.max(12, Math.round(marked.info.width * 0.025));
+      let lighter = 0;
+      for (let y = marked.info.height - mark; y < marked.info.height - 4; y += 1) {
+        for (let x = marked.info.width - mark; x < marked.info.width - 4; x += 1) {
+          const index = (y * marked.info.width + x) * marked.info.channels;
+          if ((marked.data[index] ?? 0) > (plain[index] ?? 0)) lighter += 1;
+        }
+      }
+      expect(lighter).toBeGreaterThan(0);
       const line = logs.join("\n");
       expect(line).toContain("thumbnail_generated");
       expect(line).toContain("harbor-notes");

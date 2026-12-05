@@ -218,20 +218,28 @@ async function inspectImage(bytes: Buffer): Promise<{ width: number; height: num
 }
 
 async function toCardImage(bytes: Buffer, watermark: boolean): Promise<{ bytes: Buffer; width: number; height: number }> {
-  const resized = await sharp(bytes, { animated: false, failOn: "none" })
+  const source = sharp(bytes, { animated: false, failOn: "none" }).rotate();
+  const meta = await source.metadata();
+  const sourceWidth = meta.width ?? MAX_EDGE;
+  const sourceHeight = meta.height ?? MAX_EDGE;
+  const scale = Math.min(1, MAX_EDGE / sourceWidth, MAX_EDGE / sourceHeight);
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  let pipeline = sharp(bytes, { animated: false, failOn: "none" })
     .rotate()
-    .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 82 })
-    .toBuffer();
-  const sized = await sharp(resized).metadata();
-  const width = sized.width ?? MAX_EDGE;
-  const height = sized.height ?? MAX_EDGE;
-  if (!watermark) return { bytes: resized, width, height };
-  const font = Math.max(12, Math.round(width * 0.025));
-  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><text x="${width - 2}" y="${height - 2}" text-anchor="end" font-family="sans-serif" font-size="${font}" fill="#ffffff" fill-opacity="0.22">AI</text></svg>`;
-  const marked = await sharp(resized).composite([{ input: Buffer.from(svg) }]).webp({ quality: 82 }).toBuffer();
-  const meta = await sharp(marked).metadata();
-  return { bytes: marked, width: meta.width ?? width, height: meta.height ?? height };
+    .resize({ width, height, fit: "fill" });
+  if (watermark) pipeline = pipeline.composite([{ input: Buffer.from(cornerMark(width, height)) }]);
+  const card = await pipeline.webp({ quality: 82 }).toBuffer();
+  const sized = await sharp(card).metadata();
+  return { bytes: card, width: sized.width ?? width, height: sized.height ?? height };
+}
+
+function cornerMark(width: number, height: number): string {
+  const mark = Math.max(12, Math.round(width * 0.025));
+  const markHeight = Math.round(mark * 0.7);
+  const x = width - mark - 4;
+  const y = height - markHeight - 4;
+  return `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><g fill="#ffffff" fill-opacity="0.22" transform="translate(${x} ${y}) scale(${mark / 24})"><path d="M1 16 L8 1 L15 16 H12.2 L10.6 12 H5.4 L3.8 16 Z"/><rect x="18" y="1" width="4" height="15"/></g></svg>`;
 }
 
 async function writeImageFile(
