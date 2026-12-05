@@ -6,7 +6,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { appendLibraryItem, readLibraryManifest } from "../src/library.js";
 import { backfillThumbnails } from "../src/thumbnailBackfill.js";
 import { ensureArticleThumbnail, selectThumbnailCandidates } from "../src/thumbnails.js";
-import { generateXaiImage } from "../src/xaiImage.js";
 
 const pageUrl = "https://example.com/posts/harbor";
 
@@ -87,7 +86,6 @@ describe("ensureArticleThumbnail", () => {
     const outcome = await ensureArticleThumbnail({
       pageUrl,
       title: "Harbor Notes",
-      sourceName: "Example News",
       libraryDir,
       slug: "harbor-notes",
       candidates: [
@@ -115,12 +113,11 @@ describe("ensureArticleThumbnail", () => {
     expect(Math.min(meta.width ?? 0, meta.height ?? 0)).toBeGreaterThanOrEqual(300);
   });
 
-  test("rejects a non-image content type and stores a placeholder when nothing else works", async () => {
+  test("rejects a non-image content type and does not store a letter tile", async () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-thumbs-"));
     const outcome = await ensureArticleThumbnail({
       pageUrl: "https://example.com/great-powers",
       title: "Great powers have many great cities",
-      sourceName: "Works in Progress",
       libraryDir,
       slug: "great-powers",
       html: `<html><head><meta property="og:image" content="https://cdn.example/track.gif"></head></html>`,
@@ -129,14 +126,11 @@ describe("ensureArticleThumbnail", () => {
     });
 
     expect(outcome.action).toBe("failed");
-    expect(outcome.thumbnail).toMatchObject({
-      imageUrl: "/images/great-powers.webp",
-      origin: "placeholder",
-      generated: false,
-    });
+    expect(outcome.thumbnail).toBeUndefined();
+    await expect(readFile(join(libraryDir, "images", "great-powers.webp"))).rejects.toThrow();
   });
 
-  test("stores a generated image with a corner mark and logs the cost without the prompt", async () => {
+  test("stores a generated image with a corner mark and records the cost on the thumbnail", async () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-thumbs-"));
     const source = await sharp({
       create: { width: 800, height: 500, channels: 3, background: { r: 20, g: 40, b: 60 } },
@@ -155,14 +149,14 @@ describe("ensureArticleThumbnail", () => {
         slug: "harbor-notes",
         generate: async (value) => {
           prompt = value;
-          return { bytes: source, model: "grok-imagine-image", estimatedCostUsd: 0.02 };
+          return { bytes: source, estimatedCostUsd: 0.02 };
         },
       });
       expect(prompt).toContain("Harbor Notes");
       expect(prompt).toContain("A short deck.");
       expect(prompt).toContain("No text");
       expect(outcome.action).toBe("generated");
-      expect(outcome.thumbnail).toMatchObject({ origin: "generated", generated: true });
+      expect(outcome.thumbnail).toMatchObject({ origin: "generated", generated: true, estimatedCostUsd: 0.02 });
       const marked = await sharp(await readFile(outcome.thumbnail!.imagePath)).raw().toBuffer({ resolveWithObject: true });
       const plain = await sharp(source)
         .resize({ width: marked.info.width, height: marked.info.height, fit: "fill" })
@@ -178,9 +172,7 @@ describe("ensureArticleThumbnail", () => {
       }
       expect(lighter).toBeGreaterThan(0);
       const line = logs.join("\n");
-      expect(line).toContain("thumbnail_generated");
-      expect(line).toContain("harbor-notes");
-      expect(line).toContain("0.02");
+      expect(line).not.toContain("thumbnail_generated");
       expect(line).not.toContain(prompt);
       expect(line).not.toContain("xai-");
     } finally {
@@ -188,36 +180,31 @@ describe("ensureArticleThumbnail", () => {
     }
   });
 
-  test("stores a placeholder when generation throws", async () => {
+  test("keeps the previous image when generation throws and stores a picture on the next try", async () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-thumbs-"));
-    const outcome = await ensureArticleThumbnail({
+    const source = await jpeg(640, 400);
+    const failed = await ensureArticleThumbnail({
       pageUrl,
       title: "Harbor Notes",
-      sourceName: "Example News",
       libraryDir,
       slug: "harbor-notes",
       generate: async () => {
         throw new Error("xAI image failed (500)");
       },
     });
-    expect(outcome.action).toBe("failed");
-    expect(outcome.thumbnail?.origin).toBe("placeholder");
-  });
+    expect(failed.action).toBe("failed");
+    expect(failed.thumbnail).toBeUndefined();
+    await expect(readFile(join(libraryDir, "images", "harbor-notes.webp"))).rejects.toThrow();
 
-  test("defers a second generation inside the same hour", async () => {
-    libraryDir = await mkdtemp(join(tmpdir(), "pirate-thumbs-"));
-    const source = await jpeg(640, 400);
-    const now = 1_700_000_000_000;
-    const generate = async () => ({ bytes: source, model: "grok-imagine-image", estimatedCostUsd: 0.02 });
-    const first = await ensureArticleThumbnail({
-      pageUrl, title: "One", libraryDir, slug: "one", generate, ratePerHour: 1, now: () => now,
+    const stored = await ensureArticleThumbnail({
+      pageUrl,
+      title: "Harbor Notes",
+      libraryDir,
+      slug: "harbor-notes",
+      generate: async () => ({ bytes: source, estimatedCostUsd: 0.02 }),
     });
-    const second = await ensureArticleThumbnail({
-      pageUrl, title: "Two", libraryDir, slug: "two", generate, ratePerHour: 1, now: () => now + 1_000,
-    });
-    expect(first.action).toBe("generated");
-    expect(second.action).toBe("deferred");
-    expect(second.thumbnail?.origin).toBe("placeholder");
+    expect(stored.action).toBe("generated");
+    expect(stored.thumbnail?.origin).toBe("generated");
   });
 
   test("a dry run reports a found image and does not write a file", async () => {
@@ -316,43 +303,60 @@ describe("backfillThumbnails", () => {
     const story = JSON.parse(await readFile(join(libraryDir, "stories", "missing.json"), "utf8")) as { heroImageUrl?: string };
     expect(story.heroImageUrl).toBe("/images/missing.webp");
   });
-});
 
-describe("generateXaiImage", () => {
-  test("asks for the configured model and does not log the key", async () => {
-    const png = await sharp({
-      create: { width: 640, height: 400, channels: 3, background: { r: 10, g: 20, b: 30 } },
-    }).png().toBuffer();
-    let body = "";
-    const image = await generateXaiImage({
-      apiKey: "xai-testkeyvalue",
-      model: "grok-imagine-image",
-      prompt: "Editorial harbor",
-      estimatedCostUsd: 0.02,
-      fetchImage: async (_url, init) => {
-        body = String(init?.body ?? "");
-        return new Response(JSON.stringify({ data: [{ b64_json: png.toString("base64") }] }), { status: 200 });
+  test("a dry run with generation enabled counts a missing picture and does not call the model", async () => {
+    libraryDir = await mkdtemp(join(tmpdir(), "pirate-thumbs-"));
+    await mkdir(join(libraryDir, "images"), { recursive: true });
+    await mkdir(join(libraryDir, "audio"), { recursive: true });
+    const audioPath = join(libraryDir, "audio", "notes.mp3");
+    const imagePath = join(libraryDir, "images", "notes.webp");
+    await writeFile(audioPath, Buffer.from("audio-bytes"));
+    await writeFile(imagePath, Buffer.from("letter-tile"));
+    await appendLibraryItem(libraryDir, {
+      slug: "notes",
+      title: "Notes on Shipping Software That Reads Itself Aloud",
+      sourceUrl: "custom-text://notes",
+      sourceName: "Custom Text",
+      sourceType: "custom-text",
+      audioPath,
+      jsonPath: join(libraryDir, "stories", "notes.json"),
+      textPath: join(libraryDir, "text", "notes.txt"),
+      imagePath,
+      imageUrl: "/images/notes.webp",
+      imageOrigin: "placeholder",
+      publishedAt: "",
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      estimatedCostUsd: 0,
+      wordCount: 1,
+      characterCount: 4,
+    });
+
+    const dry = await backfillThumbnails({
+      libraryDir,
+      dryRun: true,
+      canGenerate: true,
+      generate: async () => {
+        throw new Error("dry run called the model");
       },
+      fetchPage: async () => new Response("", { status: 404 }),
     });
-    expect(JSON.parse(body)).toMatchObject({ model: "grok-imagine-image", n: 1, response_format: "b64_json" });
-    expect(image.bytes.equals(png)).toBe(true);
-    expect(image.estimatedCostUsd).toBe(0.02);
+    expect(dry).toEqual({ skipped: 0, found: 0, generated: 1, failed: 0, deferred: 0 });
+    expect(await readFile(imagePath)).toEqual(Buffer.from("letter-tile"));
 
-    const errors: string[] = [];
-    const spy = vi.spyOn(console, "error").mockImplementation((message) => {
-      errors.push(String(message));
+    const picture = await jpeg(640, 400, 180);
+    const written = await backfillThumbnails({
+      libraryDir,
+      canGenerate: true,
+      generate: async () => ({ bytes: picture, estimatedCostUsd: 0.02 }),
+      fetchPage: async () => new Response("", { status: 404 }),
     });
-    try {
-      await expect(generateXaiImage({
-        apiKey: "xai-testkeyvalue",
-        model: "grok-imagine-image",
-        prompt: "Editorial harbor",
-        estimatedCostUsd: 0.02,
-        fetchImage: async () => new Response("token xai-testkeyvalue", { status: 500 }),
-      })).rejects.toThrow("xAI image failed (500)");
-      expect(errors.join("\n")).not.toContain("xai-testkeyvalue");
-    } finally {
-      spy.mockRestore();
-    }
+    expect(written).toEqual({ skipped: 0, found: 0, generated: 1, failed: 0, deferred: 0 });
+    const manifest = await readLibraryManifest(libraryDir);
+    expect(manifest.items[0]).toMatchObject({
+      imageOrigin: "generated",
+      imageGenerated: true,
+      estimatedCostUsd: 0.02,
+    });
+    expect((await sharp(await readFile(imagePath)).metadata()).format).toBe("webp");
   });
 });

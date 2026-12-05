@@ -76,20 +76,6 @@ async function seedFromFixtures(database, user) {
       imageUrl = `/images/${spec.slug}${ext}`;
       story.heroImagePath = imagePath;
       story.heroImageUrl = imageUrl;
-    } else {
-      const { writePlaceholderThumbnail } = await import("../../dist/src/thumbnails.js");
-      const stored = await writePlaceholderThumbnail({
-        libraryDir: config.libraryDir,
-        slug: spec.slug,
-        title: story.title,
-        sourceName: spec.sourceName,
-      });
-      imagePath = stored.imagePath;
-      imageUrl = stored.imageUrl;
-      imageOrigin = stored.origin;
-      story.heroImagePath = imagePath;
-      story.heroImageUrl = imageUrl;
-      story.imageOrigin = stored.origin;
     }
 
     const textPath = join(textDir, `${spec.slug}.txt`);

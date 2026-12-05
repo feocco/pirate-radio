@@ -269,20 +269,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       return text(item.sourceName || "Unknown Source");
     }
 
-    function sourceInitials(item) {
-      const words = sourceName(item).split(/\\s+/).filter(Boolean);
-      const initials = words.length > 1 ? words[0][0] + words[1][0] : sourceName(item).slice(0, 2);
-      return initials.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2) || "PR";
-    }
-
     function localImageUrl(value) {
       return typeof value === "string" && value.indexOf("/images/") === 0 ? value : "";
-    }
-
-    function fallbackThumbSrc(item) {
-      const initials = sourceInitials(item);
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"><rect width="100%" height="100%" fill="#243044"/><text x="50%" y="54%" text-anchor="middle" font-family="Georgia,serif" font-size="168" fill="#f4f1ea">' + initials + "</text></svg>";
-      return "data:image/svg+xml," + encodeURIComponent(svg);
     }
 
     function populateSourceFilter(items) {
@@ -346,11 +334,14 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const section = document.createElement("section");
       section.className = "item";
 
-      const image = document.createElement("img");
-      image.className = "thumb";
-      image.alt = "";
-      image.loading = "lazy";
-      image.src = localImageUrl(item.imageUrl) || fallbackThumbSrc(item);
+      const src = localImageUrl(item.imageUrl);
+      const image = src ? document.createElement("img") : null;
+      if (image) {
+        image.className = "thumb";
+        image.alt = "";
+        image.loading = "lazy";
+        image.src = src;
+      }
 
       const content = document.createElement("div");
       content.className = "item-body";
@@ -385,7 +376,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       footer.append(actions, playerHost);
       content.append(heading, meta);
       if (item.tagline) content.append(tagline);
-      section.append(image, content, footer);
+      if (image) section.append(image, content, footer);
+      else section.append(content, footer);
       root.append(section);
     }
 

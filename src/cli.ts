@@ -11,9 +11,8 @@ import { writeStoryOutputs } from "./output.js";
 import { PirateRadioService } from "./server.js";
 import { looksLikeUrl, readStoryJson } from "./storyFile.js";
 import { backfillThumbnails } from "./thumbnailBackfill.js";
-import { createTtsProvider, DEFAULT_TTS_PROVIDER } from "./tts/index.js";
+import { createTtsProvider, createXaiImageGenerator, DEFAULT_TTS_PROVIDER } from "./tts/index.js";
 import type { Story } from "./types.js";
-import { imageGeneratorForConfig } from "./xaiImage.js";
 
 const program = new Command();
 
@@ -155,13 +154,12 @@ program
   .option("--library-dir <dir>", "Library directory")
   .action(async (options: { dryRun?: boolean; libraryDir?: string }) => {
     const config = configFromEnv();
-    const generate = imageGeneratorForConfig(config);
+    const generate = createXaiImageGenerator();
     const report = await backfillThumbnails({
       libraryDir: options.libraryDir ?? config.libraryDir,
       dryRun: options.dryRun === true,
       canGenerate: Boolean(generate),
       generate,
-      ratePerHour: config.imageRatePerHour,
     });
     console.log(JSON.stringify(report));
   });

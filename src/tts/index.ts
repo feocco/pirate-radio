@@ -11,7 +11,7 @@ export function createTtsProvider(providerName = DEFAULT_TTS_PROVIDER): TtsProvi
   throw new Error(`Unsupported TTS provider "${providerName}". Available providers: xai.`);
 }
 
-export { XaiTtsProvider, type XaiTtsProviderOptions } from "./xai.js";
+export { XaiTtsProvider, createXaiImageGenerator, type XaiTtsProviderOptions } from "./xai.js";
 export { splitSpeechInput } from "./chunk.js";
 export { wordsFromGraphTimestamps } from "./timestamps.js";
 export {

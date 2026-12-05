@@ -22,10 +22,8 @@ export async function backfillThumbnails(input: {
   dryRun?: boolean;
   canGenerate?: boolean;
   generate?: (prompt: string) => Promise<GeneratedThumbnail>;
-  ratePerHour?: number;
   fetchPage?: typeof fetch;
   fetchImage?: typeof fetch;
-  now?: () => number;
   readManifest?: (libraryDir: string) => Promise<{ items: LibraryItem[] }>;
 }): Promise<ThumbnailBackfillReport> {
   const { readLibraryManifest } = await import("./library.js");
@@ -49,16 +47,13 @@ export async function backfillThumbnails(input: {
       pageUrl,
       title: story?.title || item.title,
       summary: story?.tagline || item.tagline,
-      sourceName: item.sourceName,
       libraryDir: input.libraryDir,
       slug: item.slug,
       candidates,
       fetchImage: input.fetchImage,
       generate: input.dryRun ? undefined : input.generate,
       canGenerate: input.canGenerate,
-      ratePerHour: input.ratePerHour,
       dryRun: input.dryRun,
-      now: input.now,
     });
     report[outcome.action] += 1;
     if (!input.dryRun && outcome.thumbnail) {
@@ -68,6 +63,7 @@ export async function backfillThumbnails(input: {
         imageUrl: thumbnail.imageUrl,
         imageOrigin: thumbnail.origin,
         imageGenerated: thumbnail.generated,
+        estimatedCostUsd: thumbnail.estimatedCostUsd,
       });
       await writeStoryThumbnail(item.jsonPath, thumbnail);
     }

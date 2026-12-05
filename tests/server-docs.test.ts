@@ -19,9 +19,6 @@ const baseConfig: PirateRadioConfig = {
   memberGroup: "pirate-radio-users",
   adminGroup: "pirate-radio-admins",
   sessionLifetimeHours: 24,
-  imageProvider: "off",
-  imageModel: "grok-imagine-image",
-  imageRatePerHour: 20,
 };
 
 const servers: Array<ReturnType<typeof createServer>> = [];

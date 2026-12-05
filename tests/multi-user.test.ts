@@ -20,7 +20,7 @@ async function testServer(principal = { user: memberUser, isAdmin: false }) {
     libraryDir, statePath: join(libraryDir, "state.json"), pollIntervalMs: 60_000,
     maxNotificationsPerPoll: 1, feedUrl: "https://example.com/feed.xml", feeds: [],
     enableAlignment: false, oidcScopes: "openid profile email groups", memberGroup: "pirate-radio-users",
-    adminGroup: "pirate-radio-admins", sessionLifetimeHours: 24, imageProvider: "off", imageModel: "grok-imagine-image", imageRatePerHour: 20,
+    adminGroup: "pirate-radio-admins", sessionLifetimeHours: 24,
   };
   const store = new MemoryStore();
   const authenticator = new FakeAuthenticator(principal);

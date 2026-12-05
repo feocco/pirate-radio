@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
-import { assertWithinBudget, estimateTtsCost } from "../src/tts/cost.js";
+import { assertWithinBudget, estimateImageCost, estimateTtsCost } from "../src/tts/cost.js";
 import {
   createTtsProvider,
+  createXaiImageGenerator,
   DEFAULT_TTS_PROVIDER,
   splitSpeechInput,
   wordsFromGraphTimestamps,
@@ -28,11 +29,60 @@ describe("xAI TTS cost guard", () => {
     expect(estimateTtsCost(10_000)).toBeCloseTo(0.15);
   });
 
+  test("prices one generated image at two cents", () => {
+    expect(estimateImageCost()).toBe(0.02);
+  });
+
   test("blocks audio generation above one dollar unless explicitly allowed", () => {
     expect(() => assertWithinBudget(70_000, false)).toThrow(
       "Estimated xAI TTS cost $1.05 exceeds the $1.00 budget",
     );
     expect(() => assertWithinBudget(70_000, true)).not.toThrow();
+  });
+});
+
+describe("xAI image generation", () => {
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+
+  test("uses the speech client and does not log the key", async () => {
+    expect(createXaiImageGenerator({ apiKey: "" })).toBeUndefined();
+    let body = "";
+    const provider = new XaiTtsProvider({
+      apiKey: "xai-testkeyvalue",
+      retryDelaysMs: [],
+      fetchImpl: async (_url, init) => {
+        body = String(init?.body ?? "");
+        return new Response(JSON.stringify({ data: [{ b64_json: png.toString("base64") }] }), { status: 200 });
+      },
+    });
+    const image = await provider.generateImage("Editorial harbor");
+    expect(JSON.parse(body)).toMatchObject({
+      model: "grok-imagine-image",
+      prompt: "Editorial harbor",
+      n: 1,
+      response_format: "b64_json",
+    });
+    expect(image.bytes.equals(png)).toBe(true);
+    expect(image.estimatedCostUsd).toBe(0.02);
+
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((message) => {
+      errors.push(String(message));
+    });
+    try {
+      const failing = new XaiTtsProvider({
+        apiKey: "xai-testkeyvalue",
+        retryDelaysMs: [],
+        fetchImpl: async () => new Response("token xai-testkeyvalue", { status: 500 }),
+      });
+      await expect(failing.generateImage("Editorial harbor")).rejects.toThrow("xAI image failed (500)");
+      expect(errors.join("\n")).not.toContain("xai-testkeyvalue");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

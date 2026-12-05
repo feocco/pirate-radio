@@ -86,6 +86,7 @@ export async function updateLibraryThumbnail(
     imageUrl: string;
     imageOrigin: ThumbnailOrigin;
     imageGenerated: boolean;
+    estimatedCostUsd?: number;
   },
 ): Promise<LibraryItem | undefined> {
   return queueManifestWrite(libraryDir, async () => {
@@ -101,6 +102,9 @@ export async function updateLibraryThumbnail(
     };
     if (thumbnail.imageGenerated) next.imageGenerated = true;
     else delete next.imageGenerated;
+    if (thumbnail.estimatedCostUsd && thumbnail.estimatedCostUsd > 0) {
+      next.estimatedCostUsd = (current.estimatedCostUsd ?? 0) + thumbnail.estimatedCostUsd;
+    }
     const items = manifest.items.slice();
     items[index] = next;
     await writeManifest(libraryDir, {

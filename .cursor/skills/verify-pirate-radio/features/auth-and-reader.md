@@ -6,7 +6,7 @@ Sign in creates the `pirate_radio_session` cookie through the local dev issuer, 
 
 - `auth-sign-in` follows `Sign in` through the dev issuer and lands on `/`.
 - `auth-me` shows `demo.reader` as an admin member.
-- `library-seed` shows the three seeded titles, each with a local image. The custom-text card uses a stored placeholder image.
+- `library-seed` shows the three seeded titles. Feed cards use the page image. The custom-text card uses a generated picture when one has been stored, and never a letter tile.
 - `library-filter` limits the list to `Hyperdimensional`.
 
 ## How to get to it (user POV)
@@ -25,7 +25,7 @@ Preconditions:
 
 - **Sign in.** Open `/` and choose `Sign in`. Run `npm run verify:drive -- auth`. The browser lands on `$PUBLIC_URL/` and the library replaces `Loading...`.
 - **Session.** The script checks `GET /auth/me`. Status `200`. `username` is `demo.reader`, `isAdmin` is true, and `groups` includes `pirate-radio-users` and `pirate-radio-admins`. It writes `auth-me.json`.
-- **Seeded cards.** The same run shows headings `The Quiet Return of the Generalist Engineer`, `Regulators Discover the Data Center`, and `Notes on Shipping Software That Reads Itself Aloud`. Each card has an `img.thumb` whose `src` starts with `/images/`. `library.png` shows all three.
+- **Seeded cards.** The same run shows headings `The Quiet Return of the Generalist Engineer`, `Regulators Discover the Data Center`, and `Notes on Shipping Software That Reads Itself Aloud`. A card image, when present, is an `img.thumb` whose `src` starts with `/images/`. No card shows a letter tile. `library.png` shows all three.
 - **Filter.** The script sets `Filter by source` to `Hyperdimensional` and requires the generalist heading to stay and the other two titles to leave. It then sets `All sources` and requires all three back.
 - **Manifest.** `GET /library.json` with the session returns `200` and the same three slugs. The script writes `library.json`.
 

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { splitSpeechInput } from "./chunk.js";
-import { assertWithinBudget } from "./cost.js";
+import { assertWithinBudget, estimateImageCost } from "./cost.js";
 import { wordsFromGraphTimestamps } from "./timestamps.js";
 import type { TimedWord, TtsProvider, TtsRequest, TtsResult } from "./types.js";
 import { noteXaiSucceeded } from "../credits.js";
@@ -14,6 +14,8 @@ import {
 } from "./xaiHttp.js";
 
 const XAI_TTS_URL = "https://api.x.ai/v1/tts";
+const XAI_IMAGE_URL = "https://api.x.ai/v1/images/generations";
+const XAI_IMAGE_MODEL = "grok-imagine-image";
 const TTS_LANGUAGE = "en";
 
 interface XaiTimestampResponse {
@@ -30,6 +32,7 @@ export interface XaiTtsProviderOptions {
   voiceId?: string;
   fetchImpl?: typeof fetch;
   endpoint?: string;
+  imageEndpoint?: string;
   language?: string;
   timeoutMs?: number;
   retryDelaysMs?: readonly number[];
@@ -42,6 +45,7 @@ export class XaiTtsProvider implements TtsProvider {
   private readonly voiceId: string;
   private readonly fetchImpl: typeof fetch;
   private readonly endpoint: string;
+  private readonly imageEndpoint: string;
   private readonly language: string;
   private readonly timeoutMs: number;
   private readonly retryDelaysMs: readonly number[];
@@ -51,6 +55,7 @@ export class XaiTtsProvider implements TtsProvider {
     this.voiceId = options.voiceId ?? "eve";
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.endpoint = options.endpoint ?? XAI_TTS_URL;
+    this.imageEndpoint = options.imageEndpoint ?? XAI_IMAGE_URL;
     this.language = options.language ?? TTS_LANGUAGE;
     this.timeoutMs = options.timeoutMs ?? XAI_TTS_TIMEOUT_MS;
     this.retryDelaysMs = options.retryDelaysMs ?? XAI_TTS_RETRY_DELAYS_MS;
@@ -87,6 +92,57 @@ export class XaiTtsProvider implements TtsProvider {
       estimatedCostUsd,
       ...(wantTimestamps && allWords.length > 0 ? { words: allWords } : {}),
     };
+  }
+
+  async generateImage(prompt: string): Promise<{ bytes: Buffer; estimatedCostUsd: number }> {
+    const apiKey = this.apiKey;
+    if (!apiKey) {
+      throw new Error("XAI_API_KEY is required for xAI image generation.");
+    }
+    const estimatedCostUsd = estimateImageCost();
+    const delays = this.retryDelaysMs;
+    let attempt = 0;
+
+    for (;;) {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(this.imageEndpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: XAI_IMAGE_MODEL,
+            prompt,
+            n: 1,
+            response_format: "b64_json",
+          }),
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch (error) {
+        if (!isTimeoutError(error) || attempt >= delays.length) throw error;
+        await wait(delays[attempt] ?? 0);
+        attempt += 1;
+        continue;
+      }
+
+      if (response.ok) {
+        noteXaiSucceeded();
+        return { bytes: await readImageBody(response, this.fetchImpl), estimatedCostUsd };
+      }
+
+      const body = await response.text();
+      if (
+        isXaiCreditExhausted(response.status, body) ||
+        !isRetryableStatus(response.status) ||
+        attempt >= delays.length
+      ) {
+        throw await mapXaiHttpError("image", response.status, body);
+      }
+      await wait(delays[attempt] ?? 0);
+      attempt += 1;
+    }
   }
 
   private async renderChunk(
@@ -168,6 +224,29 @@ type ParsedChunk = { audio: Buffer; words: TimedWord[]; duration?: number };
 type ChunkAttempt =
   | { kind: "audio"; parsed: ParsedChunk }
   | { kind: "status"; status: number; body: string };
+
+export function createXaiImageGenerator(
+  options: XaiTtsProviderOptions = {},
+): ((prompt: string) => Promise<{ bytes: Buffer; estimatedCostUsd: number }>) | undefined {
+  const apiKey = options.apiKey ?? process.env.XAI_API_KEY;
+  if (!apiKey?.trim()) return undefined;
+  const provider = new XaiTtsProvider(options);
+  return (prompt) => provider.generateImage(prompt);
+}
+
+async function readImageBody(response: Response, fetchImpl: typeof fetch): Promise<Buffer> {
+  const payload = (await response.json()) as { data?: Array<{ b64_json?: string; url?: string }> };
+  const first = payload.data?.[0];
+  if (typeof first?.b64_json === "string" && first.b64_json.length > 0) {
+    return Buffer.from(first.b64_json, "base64");
+  }
+  if (typeof first?.url === "string" && /^https?:\/\//.test(first.url)) {
+    const fetched = await fetchImpl(first.url, { signal: AbortSignal.timeout(XAI_TTS_TIMEOUT_MS) });
+    if (!fetched.ok) throw new Error(`xAI image failed (${fetched.status})`);
+    return Buffer.from(await fetched.arrayBuffer());
+  }
+  throw new Error("xAI image response did not include an image.");
+}
 
 function isRetryableStatus(status: number): boolean {
   return status === 429 || (status >= 500 && status <= 599);

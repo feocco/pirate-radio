@@ -29,7 +29,6 @@ export interface ArticleDecisionInput {
   synthesize: (request: TtsRequest) => Promise<TtsResult>;
   enableAlignment?: boolean;
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
-  imageRatePerHour?: number;
 }
 
 export interface ArticleDecisionResult {
@@ -46,7 +45,6 @@ export interface RefreshLibraryArticleInput {
   regenerateAudio?: boolean;
   synthesize?: (request: TtsRequest) => Promise<TtsResult>;
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
-  imageRatePerHour?: number;
 }
 
 export interface RefreshLibraryArticleResult {
@@ -69,7 +67,6 @@ export interface CustomTextAudioInput extends CustomTextInput {
   enableAlignment?: boolean;
   now?: () => Date;
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
-  imageRatePerHour?: number;
 }
 
 export interface CustomTextAudioResult {
@@ -130,14 +127,12 @@ export async function handleArticleDecision(
   const textPath = join(textDir, `${slug}.txt`);
   const jsonPath = join(storyDir, `${slug}.json`);
   const audioPath = join(audioDir, `${slug}.mp3`);
-  await storeStoryThumbnail(story, {
+  const imageCostUsd = await storeStoryThumbnail(story, {
     libraryDir: input.libraryDir,
     slug,
     summary: story.tagline || article.description,
-    sourceName: article.sourceName,
     extraUrls: [article.heroImageOriginalUrl],
     generate: input.generateThumbnail,
-    ratePerHour: input.imageRatePerHour,
   });
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
@@ -181,7 +176,7 @@ export async function handleArticleDecision(
     sectionTitles: story.sectionTitles,
     publishedAt: article.publishedAt,
     generatedAt: new Date().toISOString(),
-    estimatedCostUsd: ttsResult.estimatedCostUsd,
+    estimatedCostUsd: ttsResult.estimatedCostUsd + imageCostUsd,
     wordCount: story.wordCount,
     characterCount: story.characterCount,
   });
@@ -217,12 +212,10 @@ export async function createCustomTextAudio(
   const textPath = join(textDir, `${slug}.txt`);
   const jsonPath = join(storyDir, `${slug}.json`);
   const audioPath = join(audioDir, `${slug}.mp3`);
-  await storeStoryThumbnail(story, {
+  const imageCostUsd = await storeStoryThumbnail(story, {
     libraryDir: input.libraryDir,
     slug,
-    sourceName: "Custom Text",
     generate: input.generateThumbnail,
-    ratePerHour: input.imageRatePerHour,
   });
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
@@ -257,7 +250,7 @@ export async function createCustomTextAudio(
     hasAlignment: Boolean(alignment),
     publishedAt: now.toUTCString(),
     generatedAt: now.toISOString(),
-    estimatedCostUsd: ttsResult.estimatedCostUsd,
+    estimatedCostUsd: ttsResult.estimatedCostUsd + imageCostUsd,
     wordCount: story.wordCount,
     characterCount: story.characterCount,
   });
@@ -295,6 +288,7 @@ export async function refreshLibraryArticle(
   const story = await input.readArticle(item.sourceUrl);
   story.author = normalizedAuthor(story.author) ?? normalizedAuthor(item.author);
   const slug = item.slug;
+  let imageCostUsd = 0;
   if (input.cacheImage) {
     const cachedImage = await input.cacheImage({
       libraryDir: input.libraryDir,
@@ -311,13 +305,11 @@ export async function refreshLibraryArticle(
       if (item.imageGenerated) story.imageGenerated = true;
     }
   } else {
-    await storeStoryThumbnail(story, {
+    imageCostUsd = await storeStoryThumbnail(story, {
       libraryDir: input.libraryDir,
       slug,
       summary: story.tagline || item.tagline,
-      sourceName: item.sourceName,
       generate: input.generateThumbnail,
-      ratePerHour: input.imageRatePerHour,
     });
   }
 
@@ -364,7 +356,7 @@ export async function refreshLibraryArticle(
     sectionTitles: story.sectionTitles,
     publishedAt: item.publishedAt,
     generatedAt: item.generatedAt,
-    estimatedCostUsd,
+    estimatedCostUsd: (estimatedCostUsd ?? 0) + imageCostUsd,
     wordCount: story.wordCount,
     characterCount: story.characterCount,
   });
@@ -448,17 +440,14 @@ async function storeStoryThumbnail(
     libraryDir: string;
     slug: string;
     summary?: string;
-    sourceName?: string;
     extraUrls?: Array<string | undefined>;
     generate?: (prompt: string) => Promise<GeneratedThumbnail>;
-    ratePerHour?: number;
   },
-): Promise<void> {
+): Promise<number> {
   const stored = await ensureArticleThumbnail({
     pageUrl: story.sourceUrl,
     title: story.title,
     summary: input.summary,
-    sourceName: input.sourceName,
     libraryDir: input.libraryDir,
     slug: input.slug,
     candidates: mergeThumbnailCandidates(story.sourceUrl, [
@@ -468,10 +457,10 @@ async function storeStoryThumbnail(
     ]),
     generate: input.generate,
     canGenerate: Boolean(input.generate),
-    ratePerHour: input.ratePerHour,
   });
-  if (!stored.thumbnail) return;
+  if (!stored.thumbnail) return 0;
   applyThumbnail(story, stored.thumbnail);
+  return stored.thumbnail.generated ? stored.thumbnail.estimatedCostUsd ?? 0 : 0;
 }
 
 function applyThumbnail(story: Story, stored: StoredThumbnail): void {

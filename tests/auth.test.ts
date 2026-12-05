@@ -24,9 +24,6 @@ const config: PirateRadioConfig = {
   memberGroup: "pirate-radio-users",
   adminGroup: "pirate-radio-admins",
   sessionLifetimeHours: 24,
-  imageProvider: "off",
-  imageModel: "grok-imagine-image",
-  imageRatePerHour: 20,
 };
 
 class TestProtocol implements OidcProtocol {

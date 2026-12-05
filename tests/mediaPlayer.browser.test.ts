@@ -142,12 +142,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     await toggles.nth(3).waitFor();
     await page.waitForTimeout(QUIET_MS);
     expect(await titles.allTextContents()).toEqual(["Charlie", "Bravo", "Alpha", "Gap"]);
-    const thumbs = page.locator("img.thumb");
-    expect(await thumbs.count()).toBe(4);
+    expect(await page.locator("img.thumb").count()).toBe(0);
     expect(await page.locator(".thumb.placeholder").count()).toBe(0);
-    const thumbSrcs = await thumbs.evaluateAll((images) => images.map((image) => image.getAttribute("src") ?? ""));
-    expect(thumbSrcs.every((src) => src.startsWith("data:image/"))).toBe(true);
-    expect(thumbSrcs.some((src) => src.startsWith("http"))).toBe(false);
     expect(await visibleToggles()).toBe(4);
     expect(await idleClocks(page), "idle durations").toEqual(idleDurations);
     expect(await forwardSeekDisabled(page), "idle seek stays off").toEqual([true, true, true, true]);

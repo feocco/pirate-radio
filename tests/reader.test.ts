@@ -108,6 +108,8 @@ describe("reader page", () => {
     expect(html).toContain("item.imageUrl");
     expect(html).toContain('image.className = "thumb"');
     expect(html).not.toContain("thumb placeholder");
+    expect(html).not.toContain("fallbackThumbSrc");
+    expect(html).not.toContain("data:image/svg");
     expect(html).toContain('value.indexOf("/images/") === 0');
     expect(html).toContain('content.className = "item-body"');
     expect(html).toContain('playerHost.className = "media-player compact"');

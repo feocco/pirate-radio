@@ -177,9 +177,6 @@ function queueConfig(dir: string): PirateRadioConfig {
     memberGroup: "pirate-radio-users",
     adminGroup: "pirate-radio-admins",
     sessionLifetimeHours: 24,
-    imageProvider: "off",
-    imageModel: "grok-imagine-image",
-    imageRatePerHour: 20,
     cursorApiKey: CURSOR_API_KEY,
   };
 }
