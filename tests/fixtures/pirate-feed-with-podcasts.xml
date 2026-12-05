@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Pirate Wires</title>
+    <item>
+      <title><![CDATA[Example Long Dispatch]]></title>
+      <description><![CDATA[A written harbor dispatch.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-long</link>
+      <guid isPermaLink="false">example-episode-long</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 17:07:10 GMT</pubDate>
+      <enclosure url="https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-long.jpg" length="0" type="image/jpeg"/>
+      <content:encoded><![CDATA[<p>The harbor office posted a written dispatch about the morning tide, the crane schedule, and the spare radio on the east dock. Crews checked the lamp room, logged the freight tags, and left the microphone unplugged. A clerk copied the weather board into the ledger, then walked the pier to confirm the green lamp still faced the channel. Nothing in the dispatch is a recording. The pages stay on paper, with room for the next shift to add the evening count of boats and the name of the relief watch.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Short Note]]></title>
+      <description><![CDATA[A short written note.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-short</link>
+      <guid isPermaLink="false">example-episode-short</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 16:07:10 GMT</pubDate>
+      <enclosure url="https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-short.jpg" length="0" type="image/jpeg"/>
+      <content:encoded><![CDATA[<p>A short written note about a harbor, a radio, and the weather over the water today.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Harbor Note]]></title>
+      <description><![CDATA[A written note that uses the word podcast.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-mention</link>
+      <guid isPermaLink="false">example-episode-mention</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 15:07:10 GMT</pubDate>
+      <enclosure url="https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-mention.jpg" length="0" type="image/jpeg"/>
+      <content:encoded><![CDATA[<p>This written post mentions a podcast only as a word beside the harbor report.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Three Morning Takes]]></title>
+      <description><![CDATA[A short takes list.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-takes</link>
+      <guid isPermaLink="false">example-episode-takes</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 14:07:10 GMT</pubDate>
+      <enclosure url="https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-takes.jpg" length="0" type="image/jpeg"/>
+      <content:encoded><![CDATA[<p>Three short written takes about the harbor, the crane, and the lamp room.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Show Notes]]></title>
+      <description><![CDATA[Show notes for a fictional episode.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-notes</link>
+      <guid isPermaLink="false">example-episode-notes</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 13:07:10 GMT</pubDate>
+      <enclosure url="https://api.substack.com/feed/podcast/1001/example-hash.mp3" length="48211008" type="audio/mpeg"/>
+      <content:encoded><![CDATA[<p>The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. The example episode notes describe a fictional harbor watch, a quiet deck, and a paper log that never leaves the office. Crews leave the spare lamp dark for the whole night watch.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Quiet Hour]]></title>
+      <description><![CDATA[A quiet fictional hour.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode</link>
+      <guid isPermaLink="false">example-episode</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 12:07:10 GMT</pubDate>
+      <enclosure url="https://api.substack.com/feed/podcast/1001/example-hash-quiet.mp3" length="12000000" type="audio/mpeg"/>
+      <content:encoded><![CDATA[<p>A quiet hour with a paper log and no extra pages.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Illustrated Hour]]></title>
+      <description><![CDATA[A fictional hour with a picture and a recording.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-illustrated</link>
+      <guid isPermaLink="false">example-episode-illustrated</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 11:07:10 GMT</pubDate>
+      <enclosure url="https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-illustrated.jpg" length="0" type="image/jpeg"/>
+      <enclosure url="https://api.substack.com/feed/podcast/1001/example-hash-illustrated.mp3" length="8000000" type="audio/mpeg"/>
+      <content:encoded><![CDATA[<p>A picture of the dock sits beside the recording file.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Plain Post]]></title>
+      <description><![CDATA[A written post with no media file.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-plain</link>
+      <guid isPermaLink="false">example-episode-plain</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 10:07:10 GMT</pubDate>
+      <content:encoded><![CDATA[<p>A written post with no attached file stays in the feed.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title><![CDATA[Example Voice File]]></title>
+      <description><![CDATA[A fictional voice file.]]></description>
+      <link>https://piratewires.substack.com/p/example-episode-aac</link>
+      <guid isPermaLink="false">example-episode-aac</guid>
+      <dc:creator><![CDATA[Example Host]]></dc:creator>
+      <pubDate>Mon, 02 Mar 2026 09:07:10 GMT</pubDate>
+      <enclosure url="https://cdn.example.com/example-hash.aac" length="4000000" type="AUDIO/AAC"/>
+      <content:encoded><![CDATA[<p>A voice file with an uppercase type.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { detectNewArticles, fetchArticleFeed, parseArticleFeed, parsePirateFeed } from "../src/feed.js";
 import { expectTimeoutBudget } from "./support/timeouts.js";
 
@@ -92,6 +92,68 @@ describe("multi-source RSS monitor", () => {
     );
 
     expect(articles.map((article) => article.title)).toEqual(["Three Morning Takes"]);
+  });
+
+  test("drops audio enclosures and keeps written posts", async () => {
+    const xml = await readFile("tests/fixtures/pirate-feed-with-podcasts.xml", "utf8");
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((message) => {
+      logs.push(String(message));
+    });
+
+    try {
+      const articles = parsePirateFeed(xml);
+      expect(articles.map((article) => article.title)).toEqual([
+        "Example Long Dispatch",
+        "Example Short Note",
+        "Example Harbor Note",
+        "Example Plain Post",
+      ]);
+      expect(articles.map((article) => article.heroImageOriginalUrl)).toEqual([
+        "https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-long.jpg",
+        "https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-short.jpg",
+        "https://substackcdn.com/image/fetch/f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fexample-hash-mention.jpg",
+        undefined,
+      ]);
+      expect(logs).toEqual([
+        '[pirate-radio] dropped podcast feed item "Example Show Notes" (guid=example-episode-notes, enclosureTypes=audio/mpeg)',
+        '[pirate-radio] dropped podcast feed item "Example Quiet Hour" (guid=example-episode, enclosureTypes=audio/mpeg)',
+        '[pirate-radio] dropped podcast feed item "Example Illustrated Hour" (guid=example-episode-illustrated, enclosureTypes=image/jpeg,audio/mpeg)',
+        '[pirate-radio] dropped podcast feed item "Example Voice File" (guid=example-episode-aac, enclosureTypes=AUDIO/AAC)',
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("drops an audio enclosure from a substack feed", () => {
+    const articles = parseArticleFeed(
+      `<rss><channel>
+        <item>
+          <title>Example Hyperdimensional Hour</title>
+          <link>https://www.hyperdimensional.co/p/example-episode</link>
+          <guid>example-episode</guid>
+          <enclosure url="https://api.substack.com/feed/podcast/1001/example-hash.mp3" length="1000" type="audio/mpeg"/>
+        </item>
+        <item>
+          <title>Example Hyperdimensional Note</title>
+          <link>https://www.hyperdimensional.co/p/example-note</link>
+          <guid>example-note</guid>
+          <enclosure url="https://substackcdn.com/image/fetch/example-hash.jpg" length="0" type="image/jpeg"/>
+        </item>
+      </channel></rss>`,
+      {
+        id: "hyperdimensional",
+        name: "Hyperdimensional",
+        type: "substack",
+        url: "https://www.hyperdimensional.co/feed",
+      },
+    );
+
+    expect(articles.map((article) => article.title)).toEqual(["Example Hyperdimensional Note"]);
+    expect(articles[0]?.heroImageOriginalUrl).toBe(
+      "https://substackcdn.com/image/fetch/example-hash.jpg",
+    );
   });
 
   test("a feed fetch past its 15s budget rejects with the timeout", async () => {
