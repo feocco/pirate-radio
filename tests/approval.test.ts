@@ -53,6 +53,53 @@ describe("approval workflow", () => {
     expect(state.skipped[article.id]).toBeDefined();
   });
 
+  test("a leftover podcast pending item is not extracted or spoken", async () => {
+    const state = createInitialState();
+    const article: PirateArticle = {
+      id: "example-episode",
+      title: "Example Leftover Episode",
+      url: "https://piratewires.substack.com/p/example-episode",
+      slug: "example-episode",
+      author: "Example Host",
+      publishedAt: "",
+      description: "",
+      heroImageOriginalUrl: "https://api.substack.com/feed/podcast/1001/example-hash.mp3",
+    };
+    state.pending["example-episode"] = article;
+    state.seen[article.id] = article;
+    const readArticle = vi.fn();
+    const synthesize = vi.fn();
+
+    const result = await handleArticleDecision({
+      decision: "accept",
+      slug: "example-episode",
+      state,
+      libraryDir: "/tmp/unused-podcast-library",
+      readArticle,
+      synthesize,
+    });
+
+    expect(result.status).not.toBe("accepted");
+    expect(readArticle).not.toHaveBeenCalled();
+    expect(synthesize).not.toHaveBeenCalled();
+    expect(state.pending).not.toHaveProperty("example-episode");
+    expect(state.seen).not.toHaveProperty(article.id);
+    expect(state.approved).toEqual({});
+    expect(state.skipped).toEqual({});
+
+    const repeat = await handleArticleDecision({
+      decision: "accept",
+      slug: "example-episode",
+      state,
+      libraryDir: "/tmp/unused-podcast-library",
+      readArticle,
+      synthesize,
+    });
+    expect(repeat.status).toBe("missing");
+    expect(readArticle).not.toHaveBeenCalled();
+    expect(synthesize).not.toHaveBeenCalled();
+  });
+
   test("accept reads the article, generates audio, and records library metadata", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "pirate-workflow-"));
     const state = createInitialState();

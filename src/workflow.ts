@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { writeAlignment } from "./alignment.js";
 import { cacheStoryImage } from "./assets.js";
-import type { PirateArticle } from "./feed.js";
+import { isStoredPodcastEnclosureUrl, type PirateArticle } from "./feed.js";
 import { appendLibraryItem, type LibraryItem } from "./library.js";
 import { readLibraryManifest } from "./library.js";
 import { cloudExtractSlug } from "./cloudExtract.js";
@@ -86,6 +86,16 @@ export async function handleArticleDecision(
 
   if (input.decision === "skip") {
     commitArticleDecision(input.state, article, input.slug, "skip", decidedAt);
+    return { status: "skipped", article };
+  }
+
+  if (
+    input.state.pending[input.slug] &&
+    !input.state.approved[article.id] &&
+    isStoredPodcastEnclosureUrl(article.heroImageOriginalUrl)
+  ) {
+    delete input.state.pending[input.slug];
+    delete input.state.seen[article.id];
     return { status: "skipped", article };
   }
 

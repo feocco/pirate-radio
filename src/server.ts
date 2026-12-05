@@ -11,7 +11,7 @@ import {
   type ProcessingSlugs,
 } from "./backlog.js";
 import { filterVoiceExcludedLibraryManifest } from "./articleFilters.js";
-import { fetchArticleFeeds, detectNewArticles } from "./feed.js";
+import { detectNewArticles, dropUnapprovedPodcastState, fetchArticleFeeds } from "./feed.js";
 import { extractStoryFromUrl } from "./browser.js";
 import { queueHostAdapterProposal } from "./cloudExtract.js";
 import { OidcAuthenticator, ForbiddenIdentityError, originAllowed, sendAuthenticationRequired, type AuthenticatedRequest, type Authenticator } from "./auth.js";
@@ -174,6 +174,11 @@ export class PirateRadioService {
 
   async pollOnce(): Promise<void> {
     const state = await this.getState();
+    for (const article of dropUnapprovedPodcastState(state)) {
+      console.log(
+        `[pirate-radio] dropped pending podcast state "${article.title}" (guid=${article.id})`,
+      );
+    }
     const articles = await fetchArticleFeeds(this.options.config.feeds);
     const baselines = baselineNewFeeds(state, articles, this.options.config.feeds);
     for (const baseline of baselines) {
