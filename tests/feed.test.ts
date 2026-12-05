@@ -1,6 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, test, vi } from "vitest";
-import { detectNewArticles, fetchArticleFeed, parseArticleFeed, parsePirateFeed } from "../src/feed.js";
+import {
+  detectNewArticles,
+  feedItemHasAudioEnclosure,
+  fetchArticleFeed,
+  isAudioEnclosureType,
+  listFeedEnclosures,
+  parseArticleFeed,
+  parsePirateFeed,
+} from "../src/feed.js";
 import { expectTimeoutBudget } from "./support/timeouts.js";
 
 describe("Pirate Wires RSS monitor", () => {
@@ -127,8 +135,13 @@ describe("multi-source RSS monitor", () => {
   });
 
   test("drops an audio enclosure from a substack feed", () => {
-    const articles = parseArticleFeed(
-      `<rss><channel>
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((message) => {
+      logs.push(String(message));
+    });
+    try {
+      const articles = parseArticleFeed(
+        `<rss><channel>
         <item>
           <title>Example Hyperdimensional Hour</title>
           <link>https://www.hyperdimensional.co/p/example-episode</link>
@@ -142,18 +155,53 @@ describe("multi-source RSS monitor", () => {
           <enclosure url="https://substackcdn.com/image/fetch/example-hash.jpg" length="0" type="image/jpeg"/>
         </item>
       </channel></rss>`,
-      {
-        id: "hyperdimensional",
-        name: "Hyperdimensional",
-        type: "substack",
-        url: "https://www.hyperdimensional.co/feed",
-      },
-    );
+        {
+          id: "hyperdimensional",
+          name: "Hyperdimensional",
+          type: "substack",
+          url: "https://www.hyperdimensional.co/feed",
+        },
+      );
 
-    expect(articles.map((article) => article.title)).toEqual(["Example Hyperdimensional Note"]);
-    expect(articles[0]?.heroImageOriginalUrl).toBe(
-      "https://substackcdn.com/image/fetch/example-hash.jpg",
-    );
+      expect(articles.map((article) => article.title)).toEqual(["Example Hyperdimensional Note"]);
+      expect(articles[0]?.heroImageOriginalUrl).toBe(
+        "https://substackcdn.com/image/fetch/example-hash.jpg",
+      );
+      expect(logs).toEqual([
+        '[pirate-radio] dropped podcast feed item "Example Hyperdimensional Hour" (guid=example-episode, enclosureTypes=audio/mpeg)',
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("reads every enclosure and keeps an item whose type is missing", () => {
+    const item = `<item>
+      <title>Example Bare File</title>
+      <link>https://piratewires.substack.com/p/example-bare</link>
+      <guid>example-bare</guid>
+      <enclosure url='https://cdn.example.com/example-hash.bin'/>
+      <ENCLOSURE url="https://cdn.example.com/example-hash-2.bin" TYPE="image/jpeg"/>
+    </item>`;
+
+    expect(listFeedEnclosures(item)).toEqual([
+      { url: "https://cdn.example.com/example-hash.bin", type: "" },
+      { url: "https://cdn.example.com/example-hash-2.bin", type: "image/jpeg" },
+    ]);
+    expect(feedItemHasAudioEnclosure(item)).toBe(false);
+    expect(isAudioEnclosureType(" AUDIO/MPEG ")).toBe(true);
+    expect(isAudioEnclosureType("image/jpeg")).toBe(false);
+    expect(isAudioEnclosureType("")).toBe(false);
+
+    const articles = parseArticleFeed(`<rss><channel>${item}</channel></rss>`, {
+      id: "pirate-wires",
+      name: "Pirate Wires",
+      type: "pirate-wires",
+      url: "https://piratewires.substack.com/feed.xml",
+    });
+
+    expect(articles.map((article) => article.title)).toEqual(["Example Bare File"]);
+    expect(articles[0]?.heroImageOriginalUrl).toBe("https://cdn.example.com/example-hash.bin");
   });
 
   test("a feed fetch past its 15s budget rejects with the timeout", async () => {

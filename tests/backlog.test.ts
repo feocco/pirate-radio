@@ -253,6 +253,22 @@ describe("backlog", () => {
     });
   });
 
+  test("queueing a pasted /p/ URL still returns queued", async () => {
+    const state = createInitialState();
+    const result = await queueBacklogUrlConversion({
+      url: "https://www.piratewires.com/p/example-episode",
+      manifest,
+      state,
+      statePath: "/tmp/state.json",
+      processingSlugs: new Set(),
+      writeState: vi.fn(async () => {}),
+      startConversion: vi.fn(async () => {}),
+    });
+
+    expect(result).toEqual({ ok: true, status: "queued", slug: "example-episode" });
+    expect(state.pending["example-episode"]?.heroImageOriginalUrl).toBeUndefined();
+  });
+
   test("queueing a pasted URL records pending state and starts conversion", async () => {
     const state = createInitialState();
     const processingSlugs = new Set<string>();

@@ -1,6 +1,7 @@
 import { cleanText } from "./extractor.js";
 import { filterVoiceExcludedArticles } from "./articleFilters.js";
 import { slugFromUrl } from "./slug.js";
+import type { PirateRadioState } from "./state.js";
 
 export type ArticleSourceType = "pirate-wires" | "substack" | "x" | "cloud-extract";
 export type ArticleFeedSourceType = Exclude<ArticleSourceType, "x" | "cloud-extract">;
@@ -11,6 +12,13 @@ export interface ArticleFeedConfig {
   type: ArticleFeedSourceType;
   url: string;
 }
+
+export interface FeedEnclosure {
+  url: string;
+  type: string;
+}
+
+const STORED_PODCAST_EXTENSIONS = [".mp3", ".m4a", ".aac", ".ogg", ".wav"];
 
 export interface PirateArticle {
   id: string;
@@ -114,6 +122,16 @@ function parseFeedItem(itemXml: string, feed: ArticleFeedConfig): PirateArticle 
     return null;
   }
 
+  if (feedItemHasAudioEnclosure(itemXml)) {
+    const enclosureTypes = listFeedEnclosures(itemXml)
+      .map((enclosure) => enclosure.type.trim() || "unknown")
+      .join(",");
+    console.log(
+      `[pirate-radio] dropped podcast feed item "${title}" (guid=${guid}, enclosureTypes=${enclosureTypes})`,
+    );
+    return null;
+  }
+
   return {
     id: guid,
     title,
@@ -140,12 +158,65 @@ function rawTag(xml: string, tagName: string): string {
   return xml.match(new RegExp(`<${escapedTag}[^>]*>([\\s\\S]*?)<\\/${escapedTag}>`))?.[1] ?? "";
 }
 
+export function listFeedEnclosures(itemXml: string): FeedEnclosure[] {
+  return Array.from(itemXml.matchAll(/<enclosure\b[^>]*>/gi), (match) => {
+    const tag = match[0];
+    return {
+      url: quotedAttribute(tag, "url"),
+      type: quotedAttribute(tag, "type"),
+    };
+  });
+}
+
+export function isAudioEnclosureType(type: string): boolean {
+  return type.trim().toLowerCase().startsWith("audio/");
+}
+
+export function feedItemHasAudioEnclosure(itemXml: string): boolean {
+  return listFeedEnclosures(itemXml).some((enclosure) => isAudioEnclosureType(enclosure.type));
+}
+
+export function isStoredPodcastEnclosureUrl(url: string | undefined): boolean {
+  if (!url) {
+    return false;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  const substackPodcast =
+    parsed.hostname === "api.substack.com" && parsed.pathname.includes("/feed/podcast/");
+  const audioFile = STORED_PODCAST_EXTENSIONS.some((extension) =>
+    parsed.pathname.toLowerCase().endsWith(extension),
+  );
+  return substackPodcast || audioFile;
+}
+
+export function dropUnapprovedPodcastState(state: PirateRadioState): PirateArticle[] {
+  const dropped: PirateArticle[] = [];
+  for (const [slug, article] of Object.entries(state.pending)) {
+    if (state.approved[article.id]) continue;
+    if (!isStoredPodcastEnclosureUrl(article.heroImageOriginalUrl)) continue;
+    delete state.pending[slug];
+    delete state.seen[article.id];
+    dropped.push(article);
+  }
+  return dropped;
+}
+
 function pickEnclosureUrl(xml: string): string | undefined {
   const tag = xml.match(/<enclosure\b[^>]*>/i)?.[0];
   if (!tag) {
     return undefined;
   }
   return tag.match(/\burl\s*=\s*("([^"]*)"|'([^']*)')/i)?.[2] ?? tag.match(/\burl\s*=\s*("([^"]*)"|'([^']*)')/i)?.[3];
+}
+
+function quotedAttribute(tag: string, name: string): string {
+  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
+  return match?.[2] ?? match?.[3] ?? "";
 }
 
 function stripCdata(value: string): string {

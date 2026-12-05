@@ -7,6 +7,12 @@ pasted article URLs, and custom pasted text.
 
 1. Poll the configured RSS feeds. The default set is Pirate Wires and
    Hyperdimensional.
+
+Parse drops a feed item when any enclosure type starts with `audio/`
+before the service compares entries or sends a notification. Saved
+library cards stay in the library. A pasted article URL skips this
+filter.
+
 2. Compare feed entries across sources against durable state.
 3. Send a Home Assistant mobile notification through homelab-functions with
    stable Yes/No action IDs.
