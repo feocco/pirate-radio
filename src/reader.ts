@@ -1,3 +1,4 @@
+import { addArticleParts, type AddArticleVariant } from "./addArticle.js";
 import type { LibraryItem } from "./library.js";
 import type { ApplicationUser, Submission } from "./identity.js";
 import {
@@ -225,7 +226,12 @@ const sharedCss = `
   }
 `;
 
-export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: string): string {
+export function renderReaderHtml(
+  user?: ApplicationUser,
+  identitySettingsUrl?: string,
+  addVariant?: AddArticleVariant,
+): string {
+  const add = addVariant ? addArticleParts(addVariant) : undefined;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -233,11 +239,14 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pirate Radio</title>
   ${renderMediaPlayerAssets()}
-  <style>${sharedCss}</style>
+  <style>${sharedCss}${add?.css ?? ""}</style>
 </head>
 <body>
   ${renderChrome("library", user, identitySettingsUrl)}
+  ${add?.switcher ?? ""}
+  ${add?.beforeToolbar ?? ""}
   <section class="toolbar wrap" aria-label="Library controls">
+    ${add?.wrapFilters ? `<div class="add-filters">` : ""}
     <select id="source-filter" class="select" aria-label="Filter by source">
       <option value="">All sources</option>
     </select>
@@ -246,7 +255,10 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       <option value="published-desc">Article date</option>
       <option value="title-asc">Title</option>
     </select>
+    ${add?.wrapFilters ? `</div>` : ""}
+    ${add?.toolbarEnd ?? ""}
   </section>
+  ${add?.activity ?? ""}
   <main id="library" class="library wrap">Loading...</main>
   <script>
     const root = document.getElementById("library");
@@ -396,6 +408,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       root.textContent = error.message;
     });
   </script>
+  ${add?.tail ?? ""}
 </body>
 </html>`;
 }

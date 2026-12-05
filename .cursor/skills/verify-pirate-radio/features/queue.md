@@ -31,6 +31,10 @@ Preconditions:
 - **Convert a fixture URL.** From the repo root, run `npm run qa`. Playwright opens `/auth/login?returnTo=/queue` as `qa.reader`, fills `#article-url` with the fixture origin `/p/<slug>`, chooses `#queue-url`, and waits until `#url-status` starts with `Queued.`. The article URL becomes `/article/<slug>`, `h1` is `Harbor Lights After Midnight`, `#story-body` contains the pier sentence and the ferry sentence, and `#article-player .shk-time_duration` is not `00:00`.
 - **QA proof.** The run writes `output/qa/test-results/**/reader-article.png`. The log line starts with `[qa] PASS`.
 
+## Draft add previews
+
+`/?add=a`, `/?add=b`, and `/?add=c` are draft ways to add a link from the library. They render only when `PIRATE_RADIO_DEV_STACK=1` and `NODE_ENV` is not `production`. The default library and this queue page do not include them. Do not drive them from `verify.sh`. The queue proof above is unchanged.
+
 ## Gotchas
 
 - Choosing `Convert`, `Convert URL`, or `Convert Text` on the scratch stack starts real extraction. Launch removed the xAI key, so TTS fails or hangs, and a public URL may still be fetched. Treat a clicked button as a failed run.
