@@ -53,6 +53,20 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
   await page.goto(`${stack.baseUrl}/`);
   const card = page.locator(".item", { hasText: TITLE });
   await expect(card.locator(".shk-btn_toggle")).toBeVisible();
+  const thumb = card.locator("img.thumb");
+  await expect(thumb).toHaveAttribute("src", new RegExp(`^/images/${slug}\\.webp$`));
+  await expect(page.locator(".thumb.placeholder")).toHaveCount(0);
+  expect(await page.locator(".item img.thumb").count()).toBe(await page.locator(".item").count());
+  const imageResponse = await page.request.get(`${stack.baseUrl}${await thumb.getAttribute("src")}`);
+  expect(imageResponse.status()).toBe(200);
+  expect(imageResponse.headers()["content-type"]).toContain("image/webp");
+  const library = (await (await page.request.get(`${stack.baseUrl}/library.json`)).json()) as {
+    items: Array<{ slug?: string; imageUrl?: string; imageOrigin?: string }>;
+  };
+  expect(library.items.find((item) => item.slug === slug)).toMatchObject({
+    imageUrl: `/images/${slug}.webp`,
+    imageOrigin: "og",
+  });
 
   const audioResponse = page.waitForResponse((response) => new URL(response.url()).pathname === `/audio/${slug}.mp3`);
   await card.locator(`a.readlink[href="/article/${slug}"]`).click();

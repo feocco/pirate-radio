@@ -71,6 +71,7 @@ npm run cli -- simulate <decision> <slug>
 npm run cli -- migrate-progress --user-id <id>
 npm run cli -- export-progress --user-id <id>
 npm run cli -- propose-adapter "<url>"
+npm run cli -- backfill-thumbnails --dry-run
 ```
 
 `propose-adapter` opens a pull request and does not merge it. `login` writes
@@ -143,7 +144,9 @@ runtime configuration in `homelab-config`.
   `poll`, `serve`, and `simulate`. The additive `migrate-progress` and
   `export-progress` commands own the legacy progress cutover and rollback.
   The additive `propose-adapter` command opens a host adapter PR and does not
-  merge it.
+  merge it. The additive `backfill-thumbnails` command stores a local thumbnail
+  for each library article that does not have one. It does not delete library
+  files.
 
 ## Verification
 

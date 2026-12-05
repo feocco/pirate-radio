@@ -92,6 +92,7 @@ describe("parser module boundary", () => {
         const allowed =
           allowedPackages.has(specifier) ||
           specifier === "../types.js" ||
+          specifier === "../thumbnailSelect.js" ||
           (specifier.startsWith("./") && specifier.endsWith(".js") && !specifier.includes(".."));
         expect(allowed, `${file} imports ${specifier}`).toBe(true);
       }
@@ -104,6 +105,13 @@ describe("parser module boundary", () => {
         if (token === "node:crypto" && file === join(parserRoot, "criteria.ts")) continue;
         expect(source, `${file} contains ${token}`).not.toContain(token);
       }
+    }
+  });
+
+  test("the shared thumbnail selector stays free of IO", () => {
+    const source = readFileSync("src/thumbnailSelect.ts", "utf8");
+    for (const token of ["node:fs", "node:http", "fetch(", "sharp", "process.", "child_process"]) {
+      expect(source, token).not.toContain(token);
     }
   });
 

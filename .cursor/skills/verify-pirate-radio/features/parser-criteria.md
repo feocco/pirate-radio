@@ -1,11 +1,11 @@
 # Parser criteria
 
-Parser criteria check a redacted First Things fixture against the five acceptance gates. The domain has no `parser.json` yet. The Vitest file supplies the spec and calls `evaluateCriteria`.
+Parser criteria check a redacted First Things fixture against the six acceptance gates. The domain has no `parser.json` yet. The Vitest file supplies the spec and calls `evaluateCriteria`.
 
 ## Sub-features
 
 - `criteria-fixture` loads `criteria.json` and the one sha256 HTML fixture.
-- `criteria-gates` passes `title`, `first_words`, `last_words`, `phrases_ordered`, and `no_script_or_raw_html`.
+- `criteria-gates` passes `title`, `first_words`, `last_words`, `phrases_ordered`, `no_script_or_raw_html`, and `has_thumbnail`.
 - `criteria-redaction` keeps the pinned words and rejects script or raw HTML in the extract.
 
 ## How to get to it (user POV)
@@ -18,7 +18,7 @@ Parser criteria check a redacted First Things fixture against the five acceptanc
 Preconditions:
 
 - The repo contains `src/parsers/domains/first-things/criteria.json`.
-- The repo contains `src/parsers/domains/first-things/fixtures/2d74b9d666a4fc56265811332fdb1fb4c3ca2e1fde16c0f44c4d8694de7ad10e.html`.
+- The repo contains `src/parsers/domains/first-things/fixtures/b9db0273c49ba2f9b6c6d1f858cd6061f845cae117785053b95c3107947f29b1.html`.
 - `src/parsers/domains/first-things/parser.json` is absent. That is the current tree, not a missing download.
 - No scratch server is required.
 
@@ -26,7 +26,7 @@ Preconditions:
 - **Title and words.** The test requires the title `Voyages to the End of the World`, the opening words `Francis Bacon dreamed of abolishing`, and the closing words `have faith that he will.`
 - **Phrases.** The ordered phrases are `might warn off potential invaders.` and `confronting a dragon representing Satan`.
 - **Redaction.** The fixture is under 2000 bytes, contains no `<script` and no `javascript:`, and the parsed words stay inside the pinned set plus the filler `redacted`.
-- **Proof.** Save the Vitest stdout next to the other proof, or rely on the command's exit code in the session log. A pass is the five gates in order with `ok: true`.
+- **Proof.** Save the Vitest stdout next to the other proof, or rely on the command's exit code in the session log. A pass is the six gates in order with `ok: true`, and the last gate is `has_thumbnail`.
 
 ## Gotchas
 

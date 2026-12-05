@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseFile } from "music-metadata";
+import type { ThumbnailOrigin } from "./types.js";
 
 export interface LibraryItem {
   slug: string;
@@ -18,6 +19,8 @@ export interface LibraryItem {
   textPath: string;
   imagePath?: string;
   imageUrl?: string;
+  imageOrigin?: ThumbnailOrigin;
+  imageGenerated?: boolean;
   alignmentPath?: string;
   alignmentUrl?: string;
   hasAlignment?: boolean;
@@ -73,6 +76,40 @@ export async function appendLibraryItem(
 
 export async function backfillLibraryDurations(libraryDir: string): Promise<LibraryManifest> {
   return queueManifestWrite(libraryDir, () => backfillLibraryDurationsLocked(libraryDir));
+}
+
+export async function updateLibraryThumbnail(
+  libraryDir: string,
+  slug: string,
+  thumbnail: {
+    imagePath: string;
+    imageUrl: string;
+    imageOrigin: ThumbnailOrigin;
+    imageGenerated: boolean;
+  },
+): Promise<LibraryItem | undefined> {
+  return queueManifestWrite(libraryDir, async () => {
+    const manifest = await readLibraryManifest(libraryDir);
+    const index = manifest.items.findIndex((item) => item.slug === slug);
+    const current = manifest.items[index];
+    if (index < 0 || !current) return undefined;
+    const next: LibraryItem = {
+      ...current,
+      imagePath: thumbnail.imagePath,
+      imageUrl: thumbnail.imageUrl,
+      imageOrigin: thumbnail.imageOrigin,
+    };
+    if (thumbnail.imageGenerated) next.imageGenerated = true;
+    else delete next.imageGenerated;
+    const items = manifest.items.slice();
+    items[index] = next;
+    await writeManifest(libraryDir, {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      items,
+    });
+    return next;
+  });
 }
 
 export async function archiveLibraryItem(

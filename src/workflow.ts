@@ -9,6 +9,12 @@ import { cloudExtractSlug } from "./cloudExtract.js";
 import { storySlug } from "./output.js";
 import { sanitizeSlug } from "./slug.js";
 import { createInitialState, type PirateRadioState } from "./state.js";
+import {
+  ensureArticleThumbnail,
+  mergeThumbnailCandidates,
+  type GeneratedThumbnail,
+  type StoredThumbnail,
+} from "./thumbnails.js";
 import type { TtsProvider, TtsRequest, TtsResult } from "./tts/index.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
@@ -22,6 +28,8 @@ export interface ArticleDecisionInput {
   readArticle: (url: string) => Promise<Story>;
   synthesize: (request: TtsRequest) => Promise<TtsResult>;
   enableAlignment?: boolean;
+  generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
+  imageRatePerHour?: number;
 }
 
 export interface ArticleDecisionResult {
@@ -37,6 +45,8 @@ export interface RefreshLibraryArticleInput {
   cacheImage?: typeof cacheStoryImage;
   regenerateAudio?: boolean;
   synthesize?: (request: TtsRequest) => Promise<TtsResult>;
+  generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
+  imageRatePerHour?: number;
 }
 
 export interface RefreshLibraryArticleResult {
@@ -58,6 +68,8 @@ export interface CustomTextAudioInput extends CustomTextInput {
   synthesize: (request: TtsRequest) => Promise<TtsResult>;
   enableAlignment?: boolean;
   now?: () => Date;
+  generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
+  imageRatePerHour?: number;
 }
 
 export interface CustomTextAudioResult {
@@ -118,11 +130,15 @@ export async function handleArticleDecision(
   const textPath = join(textDir, `${slug}.txt`);
   const jsonPath = join(storyDir, `${slug}.json`);
   const audioPath = join(audioDir, `${slug}.mp3`);
-  const cachedImage = await tryCacheStoryImage(input.libraryDir, slug, story.heroImageOriginalUrl);
-  if (cachedImage) {
-    story.heroImagePath = cachedImage.imagePath;
-    story.heroImageUrl = cachedImage.imageUrl;
-  }
+  await storeStoryThumbnail(story, {
+    libraryDir: input.libraryDir,
+    slug,
+    summary: story.tagline || article.description,
+    sourceName: article.sourceName,
+    extraUrls: [article.heroImageOriginalUrl],
+    generate: input.generateThumbnail,
+    ratePerHour: input.imageRatePerHour,
+  });
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
   await writeFile(jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
@@ -156,6 +172,8 @@ export async function handleArticleDecision(
     textPath,
     imagePath: story.heroImagePath,
     imageUrl: story.heroImageUrl,
+    imageOrigin: story.imageOrigin,
+    ...(story.imageGenerated ? { imageGenerated: true } : {}),
     alignmentPath: alignment?.alignmentPath,
     alignmentUrl: alignment?.alignmentUrl,
     hasAlignment: Boolean(alignment),
@@ -199,6 +217,13 @@ export async function createCustomTextAudio(
   const textPath = join(textDir, `${slug}.txt`);
   const jsonPath = join(storyDir, `${slug}.json`);
   const audioPath = join(audioDir, `${slug}.mp3`);
+  await storeStoryThumbnail(story, {
+    libraryDir: input.libraryDir,
+    slug,
+    sourceName: "Custom Text",
+    generate: input.generateThumbnail,
+    ratePerHour: input.imageRatePerHour,
+  });
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
   await writeFile(jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
@@ -223,6 +248,10 @@ export async function createCustomTextAudio(
     audioPath: ttsResult.outputPath,
     jsonPath,
     textPath,
+    imagePath: story.heroImagePath,
+    imageUrl: story.heroImageUrl,
+    imageOrigin: story.imageOrigin,
+    ...(story.imageGenerated ? { imageGenerated: true } : {}),
     alignmentPath: alignment?.alignmentPath,
     alignmentUrl: alignment?.alignmentUrl,
     hasAlignment: Boolean(alignment),
@@ -266,17 +295,30 @@ export async function refreshLibraryArticle(
   const story = await input.readArticle(item.sourceUrl);
   story.author = normalizedAuthor(story.author) ?? normalizedAuthor(item.author);
   const slug = item.slug;
-  const cachedImage = await (input.cacheImage ?? cacheStoryImage)({
-    libraryDir: input.libraryDir,
-    slug,
-    imageUrl: story.heroImageOriginalUrl,
-  });
-  if (cachedImage) {
-    story.heroImagePath = cachedImage.imagePath;
-    story.heroImageUrl = cachedImage.imageUrl;
+  if (input.cacheImage) {
+    const cachedImage = await input.cacheImage({
+      libraryDir: input.libraryDir,
+      slug,
+      imageUrl: story.heroImageOriginalUrl,
+    });
+    if (cachedImage) {
+      story.heroImagePath = cachedImage.imagePath;
+      story.heroImageUrl = cachedImage.imageUrl;
+    } else {
+      story.heroImagePath = item.imagePath;
+      story.heroImageUrl = item.imageUrl;
+      story.imageOrigin = item.imageOrigin;
+      if (item.imageGenerated) story.imageGenerated = true;
+    }
   } else {
-    story.heroImagePath = item.imagePath;
-    story.heroImageUrl = item.imageUrl;
+    await storeStoryThumbnail(story, {
+      libraryDir: input.libraryDir,
+      slug,
+      summary: story.tagline || item.tagline,
+      sourceName: item.sourceName,
+      generate: input.generateThumbnail,
+      ratePerHour: input.imageRatePerHour,
+    });
   }
 
   await mkdir(join(input.libraryDir, "text"), { recursive: true });
@@ -313,6 +355,8 @@ export async function refreshLibraryArticle(
     textPath: item.textPath,
     imagePath: story.heroImagePath,
     imageUrl: story.heroImageUrl,
+    imageOrigin: story.imageOrigin,
+    ...(story.imageGenerated ? { imageGenerated: true } : {}),
     alignmentPath: item.alignmentPath,
     alignmentUrl: item.alignmentUrl,
     hasAlignment: item.hasAlignment,
@@ -398,17 +442,45 @@ function librarySlugForArticle(article: PirateArticle, story: Story): string {
   return storySlug(story);
 }
 
-async function tryCacheStoryImage(
-  libraryDir: string,
-  slug: string,
-  imageUrl?: string,
-): Promise<{ imagePath: string; imageUrl: string } | undefined> {
-  try {
-    return await cacheStoryImage({ libraryDir, slug, imageUrl });
-  } catch (error) {
-    console.warn(`[pirate-radio] image cache failed for ${slug}: ${(error as Error).message}`);
-    return undefined;
-  }
+async function storeStoryThumbnail(
+  story: Story,
+  input: {
+    libraryDir: string;
+    slug: string;
+    summary?: string;
+    sourceName?: string;
+    extraUrls?: Array<string | undefined>;
+    generate?: (prompt: string) => Promise<GeneratedThumbnail>;
+    ratePerHour?: number;
+  },
+): Promise<void> {
+  const stored = await ensureArticleThumbnail({
+    pageUrl: story.sourceUrl,
+    title: story.title,
+    summary: input.summary,
+    sourceName: input.sourceName,
+    libraryDir: input.libraryDir,
+    slug: input.slug,
+    candidates: mergeThumbnailCandidates(story.sourceUrl, [
+      story.thumbnailCandidates,
+      story.heroImageOriginalUrl,
+      ...(input.extraUrls ?? []),
+    ]),
+    generate: input.generate,
+    canGenerate: Boolean(input.generate),
+    ratePerHour: input.ratePerHour,
+  });
+  if (!stored.thumbnail) return;
+  applyThumbnail(story, stored.thumbnail);
+}
+
+function applyThumbnail(story: Story, stored: StoredThumbnail): void {
+  story.heroImagePath = stored.imagePath;
+  story.heroImageUrl = stored.imageUrl;
+  story.imageOrigin = stored.origin;
+  if (stored.originalUrl) story.heroImageOriginalUrl = stored.originalUrl;
+  if (stored.generated) story.imageGenerated = true;
+  else delete story.imageGenerated;
 }
 
 async function tryWriteAlignment(

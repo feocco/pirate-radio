@@ -26,6 +26,11 @@ export interface PirateRadioConfig {
   adminGroup: string;
   sessionLifetimeHours: number;
   cursorApiKey?: string;
+  xaiApiKey?: string;
+  imageProvider: "xai" | "off";
+  imageModel: string;
+  imageRatePerHour: number;
+  imageUsd?: number;
 }
 
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadioConfig {
@@ -62,7 +67,30 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadio
     adminGroup: env.PIRATE_RADIO_ADMIN_GROUP ?? "pirate-radio-admins",
     sessionLifetimeHours: Number(env.PIRATE_RADIO_SESSION_HOURS ?? 24),
     cursorApiKey: env.CURSOR_API_KEY?.trim() || undefined,
+    xaiApiKey: env.XAI_API_KEY?.trim() || undefined,
+    imageProvider: imageProviderFromEnv(env.PIRATE_RADIO_IMAGE_PROVIDER),
+    imageModel: env.PIRATE_RADIO_IMAGE_MODEL?.trim() || "grok-imagine-image",
+    imageRatePerHour: positiveNumber(env.PIRATE_RADIO_IMAGE_RATE_PER_HOUR, 20),
+    imageUsd: optionalUsd(env.PIRATE_RADIO_IMAGE_USD),
   };
+}
+
+function imageProviderFromEnv(value: string | undefined): "xai" | "off" {
+  if (value === undefined || value.trim() === "" || value === "xai") return "xai";
+  if (value === "off") return "off";
+  throw new Error("PIRATE_RADIO_IMAGE_PROVIDER must be xai or off.");
+}
+
+function positiveNumber(value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === "") return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function optionalUsd(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 function identitySettingsUrl(issuer: string | undefined): string | undefined {

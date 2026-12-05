@@ -106,7 +106,8 @@ async function authChecks(page, state) {
   const generalist = page.locator(".item", { has: page.getByRole("heading", { name: expectedArticles[0].title }) });
   const custom = page.locator(".item", { has: page.getByRole("heading", { name: expectedArticles[2].title }) });
   assert(await generalist.locator("img.thumb").count() === 1, "generalist card has no image");
-  assert(await custom.locator(".thumb.placeholder").count() === 1, "custom-text card has no placeholder");
+  assert(await custom.locator("img.thumb").count() === 1, "custom-text card has no image");
+  assert((await custom.locator("img.thumb").getAttribute("src") || "").startsWith("/images/"), "custom-text card image is not local");
   await page.locator("#source-filter").selectOption({ label: "Hyperdimensional" });
   await page.getByRole("heading", { name: expectedArticles[0].title }).waitFor();
   assert(await page.getByRole("heading", { name: expectedArticles[1].title }).count() === 0, "filter kept Regulators");

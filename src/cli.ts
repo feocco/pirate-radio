@@ -10,8 +10,10 @@ import { PirateRadioDatabase } from "./database.js";
 import { writeStoryOutputs } from "./output.js";
 import { PirateRadioService } from "./server.js";
 import { looksLikeUrl, readStoryJson } from "./storyFile.js";
+import { backfillThumbnails } from "./thumbnailBackfill.js";
 import { createTtsProvider, DEFAULT_TTS_PROVIDER } from "./tts/index.js";
 import type { Story } from "./types.js";
+import { imageGeneratorForConfig } from "./xaiImage.js";
 
 const program = new Command();
 
@@ -144,6 +146,24 @@ program
     }
     const service = new PirateRadioService({ config: configFromEnv() });
     await service.decide(slug, decision);
+  });
+
+program
+  .command("backfill-thumbnails")
+  .description("Store a local thumbnail for every library article that does not have one. Idempotent. Does not delete library files.")
+  .option("--dry-run", "Print counts without writing files or calling image generation", false)
+  .option("--library-dir <dir>", "Library directory")
+  .action(async (options: { dryRun?: boolean; libraryDir?: string }) => {
+    const config = configFromEnv();
+    const generate = imageGeneratorForConfig(config);
+    const report = await backfillThumbnails({
+      libraryDir: options.libraryDir ?? config.libraryDir,
+      dryRun: options.dryRun === true,
+      canGenerate: Boolean(generate),
+      generate,
+      ratePerHour: config.imageRatePerHour,
+    });
+    console.log(JSON.stringify(report));
   });
 
 program

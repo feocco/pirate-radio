@@ -81,6 +81,10 @@ describe("runParser", () => {
       byline: "Ada Lovelace",
       publishedAt: "2026-01-02T03:04:05Z",
       heroImageUrl: "https://example.com/images/hero.png",
+      thumbnailCandidates: [
+        { url: "https://example.com/images/hero.png", origin: "og" },
+        { url: "https://example.com/posts/inline.png", origin: "article" },
+      ],
       blocks: [
         { kind: "paragraph", text: "Fish & chips." },
         { kind: "heading", text: "Section One" },
@@ -136,7 +140,7 @@ describe("runParser", () => {
     const parsed = runParser(spec, html, pageUrl);
 
     expect(parsed.title).toBe("news/story");
-    expect(parsed.heroImageUrl).toBe("https://example.com/a.png");
+    expect(parsed.heroImageUrl).toBe("https://example.com/b.png");
     expect(parsed.images).toEqual([{ src: "https://example.com/posts/pic.png" }]);
   });
 
@@ -362,6 +366,10 @@ describe("toStory", () => {
       title: "Visible Title",
       author: "Ada Lovelace",
       heroImageOriginalUrl: "https://example.com/images/hero.png",
+      thumbnailCandidates: [
+        { url: "https://example.com/images/hero.png", origin: "og" },
+        { url: "https://example.com/posts/inline.png", origin: "article" },
+      ],
       sectionTitles: ["Section One"],
       contentBlocks: [
         { type: "paragraph", text: "Fish & chips." },
@@ -464,8 +472,8 @@ describe("checkInvariants", () => {
       pageUrl,
     );
 
-    expect(checkInvariants(parsed).map((issue) => issue.code)).toEqual(["script_text", "script_text"]);
-    expect(JSON.stringify(checkInvariants(parsed))).toContain("heroImageUrl");
+    expect(parsed.heroImageUrl).toBeUndefined();
+    expect(checkInvariants(parsed).map((issue) => issue.code)).toEqual(["script_text"]);
     expect(JSON.stringify(checkInvariants(parsed))).toContain("images[0].src");
 
     const scriptTag = runParser(
