@@ -1,6 +1,6 @@
 import type { PirateArticle } from "./feed.js";
 import type { LibraryItem } from "./library.js";
-import { slugFromUrl } from "./slug.js";
+import { articleIdentitySlug } from "./slug.js";
 
 export type PirateRadioDecision = "accept" | "skip";
 
@@ -31,7 +31,7 @@ export function buildArticleNotification(
   article: PirateArticle,
   readerBaseUrl?: string,
 ): ArticleNotification {
-  const slug = article.slug ?? slugFromUrl(article.url);
+  const slug = articleIdentitySlug(article);
   return {
     title: "Pirate Radio",
     message: `${article.title}${article.author ? ` by ${article.author}` : ""}`,
@@ -71,7 +71,7 @@ export function buildArticleFailureNotification(
   readerBaseUrl?: string,
   reauthUrl?: string,
 ): ArticleNotification {
-  const slug = article.slug ?? slugFromUrl(article.url);
+  const slug = articleIdentitySlug(article);
   if (isAuthRequiredError(error) && reauthUrl) {
     return {
       title: "Pirate Radio Login Required",

@@ -3,6 +3,7 @@ import { access, mkdir, readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
+import { articleIdentitySlug } from "./slug.js";
 import { contentTypeForAsset } from "./assets.js";
 import { buildArticlePreview } from "./addArticle.js";
 import {
@@ -198,7 +199,7 @@ export class PirateRadioService {
     state.initialized = true;
 
     for (const article of toNotify) {
-      const slug = article.slug ?? basename(new URL(article.url).pathname);
+      const slug = articleIdentitySlug(article);
       state.pending[slug] = article;
       await this.notifier.send(buildArticleNotification(article, this.options.config.publicBaseUrl));
       console.log(`[pirate-radio] queued notification for ${article.title}`);
@@ -860,7 +861,7 @@ function findArticleBySlug(state: PirateRadioState, slug: string) {
     ...Object.values(state.approved).map((record) => record.article),
     ...Object.values(state.skipped).map((record) => record.article),
   ];
-  return articles.find((article) => (article.slug ?? basename(new URL(article.url).pathname)) === slug);
+  return articles.find((article) => articleIdentitySlug(article) === slug);
 }
 
 function terminalSubmissionWrite(slug: string, outcome: DecisionOutcome): SubmissionWrite {

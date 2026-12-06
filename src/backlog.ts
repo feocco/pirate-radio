@@ -5,7 +5,7 @@ import {
   MISSING_CURSOR_API_KEY_MESSAGE,
   normalizeExtractAnchors,
 } from "./cloudExtract.js";
-import { slugFromUrl } from "./slug.js";
+import { articleIdentitySlug, slugFromUrl } from "./slug.js";
 import type { ArticleSourceType, PirateArticle } from "./feed.js";
 import type { LibraryManifest } from "./library.js";
 import type { PirateRadioState } from "./state.js";
@@ -75,7 +75,7 @@ export interface ArticleUrlValidationOptions {
 
 export function buildBacklogItems(input: BuildBacklogItemsInput): BacklogItem[] {
   return filterVoiceExcludedArticles(input.articles).map((article) => {
-    const slug = article.slug ?? slugFromUrl(article.url);
+    const slug = articleIdentitySlug(article);
     return {
       slug,
       title: article.title,
@@ -97,7 +97,7 @@ export function findBacklogArticle(
   slug: string,
 ): PirateArticle | undefined {
   return filterVoiceExcludedArticles(articles).find(
-    (article) => (article.slug ?? slugFromUrl(article.url)) === slug,
+    (article) => articleIdentitySlug(article) === slug,
   );
 }
 
@@ -116,7 +116,7 @@ export async function queueBacklogConversion(
     return { ok: true, status: "processing" };
   }
 
-  const slug = article.slug ?? slugFromUrl(article.url);
+  const slug = articleIdentitySlug(article);
   delete input.state.approved[article.id];
   input.state.pending[slug] = article;
   input.state.seen[article.id] = article;
@@ -241,7 +241,7 @@ export function validatePirateWiresArticleUrl(value: string): ArticleUrlValidati
 }
 
 function isConverted(article: PirateArticle, manifest: LibraryManifest): boolean {
-  const slug = article.slug ?? slugFromUrl(article.url);
+  const slug = articleIdentitySlug(article);
   return manifest.items.some(
     (item) =>
       item.slug === slug ||

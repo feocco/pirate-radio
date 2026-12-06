@@ -1,7 +1,6 @@
 import { cursorCreditExhausted, isCreditExhaustedError } from "./credits.js";
-import { sanitizeSlug, slugFromUrl } from "./slug.js";
+import { hostDisplayName, hostScopedSlug } from "./slug.js";
 import type { Story, StoryContentBlock } from "./types.js";
-import { isXHostname } from "./xArticle.js";
 
 export type UnsupportedArticleUrlClassification =
   | {
@@ -126,16 +125,8 @@ export function normalizeExtractAnchors(input: {
   };
 }
 
-export function hostDisplayName(hostname: string): string {
-  return hostname.replace(/^www\./i, "");
-}
-
 export function cloudExtractSlug(url: string): string {
-  const parsed = new URL(url);
-  const hostName = isXHostname(parsed.hostname) ? "x.com" : hostDisplayName(parsed.hostname);
-  const host = sanitizeSlug(hostName);
-  const path = slugFromUrl(url);
-  return sanitizeSlug(`${host}-${path}`);
+  return hostScopedSlug(url);
 }
 
 function stripTrackingSearch(url: URL): void {
