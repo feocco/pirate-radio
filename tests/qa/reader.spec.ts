@@ -120,6 +120,41 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
   );
 });
 
+test("Add to queue enables while preview is stalled", async ({ page }) => {
+  const articleUrl = "https://x.com/fixture_reader/status/1847291055839200000";
+  let previewStarted = 0;
+  const stalls: Array<() => void> = [];
+  await page.route("**/queue/preview", async (route) => {
+    previewStarted += 1;
+    await new Promise<void>((resolve) => stalls.push(resolve));
+    await route.abort().catch(() => {});
+  });
+
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${stack.baseUrl}/auth/login?returnTo=/`);
+    await expect(page).toHaveURL(`${stack.baseUrl}/`);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.click("#add-open");
+    await expect(page.locator("#add-dialog")).toBeVisible();
+    await expect(page.locator("#add-submit")).toBeDisabled();
+
+    await page.evaluate(async (url) => navigator.clipboard.writeText(url), articleUrl);
+    await page.click("#add-clipboard");
+    await expect(page.locator("#add-url")).toHaveValue(articleUrl);
+    await expect(page.locator("#add-submit")).toBeEnabled({ timeout: 1_000 });
+    await expect.poll(() => previewStarted, { timeout: 1_000 }).toBeGreaterThan(0);
+
+    const posted = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/queue/convert-url",
+    );
+    await page.click("#add-submit");
+    expect((await posted).postDataJSON()).toEqual({ url: articleUrl });
+  } finally {
+    for (const release of stalls) release();
+  }
+});
+
 test("bots authenticate only with an OIDC browser-session cookie, never a bearer or service token", async ({ page, playwright }) => {
   await page.goto(`${stack.baseUrl}/auth/login?returnTo=/`);
   const session = (await page.context().cookies()).find((cookie) => cookie.name === "pirate_radio_session");
