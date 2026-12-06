@@ -271,6 +271,61 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     }
   });
 
+  test("play is centered on every card's seek bar, with the skips and edges balanced", async () => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 720 },
+    ]) {
+      const { page, errors } = await open("/", viewport);
+      await page.locator(".item h2").nth(3).waitFor();
+      const alignment = await page.locator(".item").evaluateAll((sections) => sections.map((section) => {
+        const box = (selector: string) => section.querySelector(selector)!.getBoundingClientRect();
+        const mid = (selector: string) => {
+          const rect = box(selector);
+          return rect.left + rect.width / 2;
+        };
+        const play = mid(".shk-btn_toggle");
+        const bar = box(".shk-bar");
+        const now = box(".shk-time_now");
+        const duration = box(".shk-time_duration");
+        const durationMark = getComputedStyle(section.querySelector(".shk-time_duration")!, "::before").content;
+        const flanking = durationMark === "none" || durationMark === "normal";
+        const speed = box(".shk-btn_speed");
+        const more = box(".shk-btn_more");
+        return {
+          playOffset: Math.abs(play - (bar.left + bar.width / 2)),
+          skipSkew: Math.abs((play - mid(".shk-btn_backward")) - (mid(".shk-btn_forward") - play)),
+          edgeSkew: Math.abs((speed.left - bar.left) - (bar.right - more.right)),
+          timeSkew: flanking
+            ? Math.abs((bar.left - now.right) - (duration.left - bar.right))
+            : Math.abs(duration.right - bar.right),
+        };
+      }));
+      expect(alignment, `${viewport.width}px`).toHaveLength(4);
+      for (const card of alignment) {
+        expect(card.playOffset, "play on the bar center").toBeLessThanOrEqual(1);
+        expect(card.skipSkew, "back and forward match").toBeLessThanOrEqual(1);
+        expect(card.edgeSkew, "speed and more match").toBeLessThanOrEqual(2);
+        expect(card.timeSkew, "time labels stay with the bar").toBeLessThanOrEqual(2);
+      }
+      if (viewport.width < 760) {
+        const tappable = await page.locator(".item .shk-btn_more").evaluateAll((buttons) => buttons.map((button) => {
+          const fab = document.querySelector(".add-fab")!.getBoundingClientRect();
+          const rect = button.getBoundingClientRect();
+          const delta = rect.top - (fab.top + fab.height / 2 - rect.height / 2);
+          window.scrollBy(0, delta);
+          const next = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(next.left + next.width / 2, next.top + next.height / 2);
+          window.scrollBy(0, -delta);
+          return button.contains(hit);
+        }));
+        expect(tappable, "more stays clear of Add").toEqual([true, true, true, true]);
+      }
+      expect(errors).toEqual([]);
+      await page.close();
+    }
+  });
+
   test("the article page still preloads metadata, saved progress, and alignment without writing", { timeout: 20_000 }, async () => {
     const { page, errors, hits } = await open("/article/alpha");
     await page.waitForTimeout(QUIET_MS);

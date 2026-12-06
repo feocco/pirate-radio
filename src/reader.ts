@@ -125,8 +125,16 @@ const sharedCss = `
   .media-player.compact .shk { border: 0; background: transparent; }
   .media-player.compact .shk-player { height: auto; padding: 12px 0 0; background: transparent; box-shadow: none; }
   .media-player.compact .shk-body { height: auto; }
-  .media-player.compact .shk-main { max-width: none; padding: 0; align-items: center; justify-content: center; }
-  .media-player.compact .shk-controls { width: 280px; margin: 0 auto; }
+  .media-player.compact .shk-main { width: 100%; max-width: none; padding: 0; align-items: center; justify-content: center; }
+  /* The same inset on both sides keeps play on the bar's center and leaves
+     the more button clear of the 56px Add button. */
+  .media-player.compact .shk-controls { width: 100%; max-width: none; flex: 1 1 auto; margin: 0; box-sizing: border-box; padding-inline: max(0px, min(48px, (100% - 232px) / 2)); }
+  .media-player.compact .shk-controls_basic { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto; align-items: center; }
+  .media-player.compact .shk-btn_speed { grid-column: 1; justify-self: start; }
+  .media-player.compact .shk-btn_backward { grid-column: 3; }
+  .media-player.compact .shk-btn_toggle { grid-column: 4; }
+  .media-player.compact .shk-btn_forward { grid-column: 5; }
+  .media-player.compact .shk-btn_more { grid-column: 7; justify-self: end; }
   .media-player.compact .shk-display { right: 0; }
   .card-player-footer { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--rule-soft); }
   .card-player-footer .actions { margin: 0; white-space: nowrap; }

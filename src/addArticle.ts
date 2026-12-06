@@ -98,7 +98,6 @@ const addArticleCss = `
   .add-row-title { font-weight: 800; }
   .add-activity { margin-top: var(--space-3); }
   .add-fab { position: fixed; z-index: 30; right: var(--space-3); bottom: max(var(--space-3), env(safe-area-inset-bottom)); min-width: 56px; min-height: 56px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  body:has(.add-fab) .media-player.compact .shk-controls { width: min(280px, calc(100% - 72px)); margin-left: 0; margin-right: auto; }
   .add-fab:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
   .add-fab-spacer { height: 80px; }
   @media (max-width: 760px) {
