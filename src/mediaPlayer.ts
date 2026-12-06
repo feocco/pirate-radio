@@ -46,6 +46,8 @@ export function renderMediaPlayerClient(userId?: string): string {
   return `
     const progressUserId = ${progressUserId};
     const progressTimers = new Map();
+    const progressCache = new Map();
+    const progressInflight = new Map();
     const keyFor = (slug) => "pirate-radio-position:" + progressUserId + ":" + slug;
 
     function escapePlayerText(value) {
@@ -88,9 +90,23 @@ export function renderMediaPlayerClient(userId?: string): string {
     }
 
     function readSavedProgress(slug) {
-      return fetch("/progress/" + encodeURIComponent(slug), { cache: "no-store" })
-        .then((response) => (response.ok ? response.json() : undefined))
-        .then((progress) => progress?.positionSeconds, () => undefined);
+      if (progressCache.has(slug)) return Promise.resolve(progressCache.get(slug));
+      const existing = progressInflight.get(slug);
+      if (existing) return existing;
+      const pending = fetch("/progress/" + encodeURIComponent(slug), { cache: "no-store" })
+        .then((response) => {
+          if (response.status === 404) return null;
+          if (!response.ok) throw new Error("progress");
+          return response.json();
+        })
+        .then((progress) => {
+          const position = progress?.positionSeconds;
+          progressCache.set(slug, position);
+          return position;
+        }, () => undefined)
+        .finally(() => progressInflight.delete(slug));
+      progressInflight.set(slug, pending);
+      return pending;
     }
 
     let suppressProgressSaves = false;
@@ -99,6 +115,7 @@ export function renderMediaPlayerClient(userId?: string): string {
       if (suppressProgressSaves) return;
       if (!audio || !Number.isFinite(audio.currentTime)) return;
       localStorage.setItem(keyFor(slug), String(audio.currentTime));
+      progressCache.set(slug, audio.currentTime);
       clearTimeout(progressTimers.get(slug));
       const write = () => {
         if (suppressProgressSaves) return;
@@ -144,7 +161,8 @@ export function renderMediaPlayerClient(userId?: string): string {
         },
       });
       // Shikwasa replaces either label on durationchange after the file loads.
-      // Passing audio.duration would mark the card seekable before that metadata arrives.
+      // Duration stays off the audio config so an unstarted card is not seekable.
+      // A saved position sets the known duration on the player so the bar paints before the file loads.
       if (track.durationSeconds === undefined) {
         container.querySelector(".shk-time_duration").textContent = "--:--";
       } else {
@@ -162,6 +180,8 @@ export function renderMediaPlayerClient(userId?: string): string {
         onPromptEnd() { suppressProgressSaves = false; },
       });
       let state = "idle";
+      let userAdjusted = false;
+      let ignoreSeeked = 0;
       const listeners = [];
       const listen = (target, type, handler, options) => {
         target.addEventListener(type, handler, options);
@@ -171,13 +191,48 @@ export function renderMediaPlayerClient(userId?: string): string {
       const save = (immediate = false, ended = false) => {
         if (state === "listening") saveProgress(track.slug, audio, immediate, ended);
       };
+      const finitePosition = (value) => {
+        const saved = Number(value || 0);
+        return Number.isFinite(saved) && saved > 0 ? saved : undefined;
+      };
+      function paintSaved(value) {
+        const saved = finitePosition(value);
+        const duration = playableDuration(track.durationSeconds);
+        if (saved === undefined || !duration || saved >= duration) return false;
+        if (player._canplay) ignoreSeeked += 1;
+        player._audio.duration = duration;
+        player.seekable = true;
+        player.seek(saved);
+        return true;
+      }
+      function showSaved() {
+        if (state === "idle" && !userAdjusted) paintSaved(localStorage.getItem(keyFor(track.slug)));
+        readSavedProgress(track.slug).then((position) => {
+          if (state !== "idle" || userAdjusted) return;
+          paintSaved(position);
+        });
+      }
+      function noteSeek() {
+        if (state === "idle" && player.seekable) userAdjusted = true;
+      }
+      listen(player.ui.barWrap, "pointerdown", noteSeek);
+      listen(player.ui.fwdBtn, "click", noteSeek);
+      listen(player.ui.bwdBtn, "click", noteSeek);
+      listen(player.ui.handle, "keydown", noteSeek);
       async function restore() {
         state = "restoring";
         const saved = readSavedProgress(track.slug);
+        const serverPosition = finitePosition(await saved);
         if (audio.readyState < 1) await next("loadedmetadata");
-        const position = await saved;
+        const position = userAdjusted ? Number(player._initSeek) : (serverPosition ?? finitePosition(localStorage.getItem(keyFor(track.slug))));
         if (state !== "restoring") return;
-        if (applySavedProgress(audio, position) || applySavedProgress(audio, localStorage.getItem(keyFor(track.slug)))) await next("seeked");
+        const before = audio.currentTime;
+        if (applySavedProgress(audio, position)) {
+          if (audio.currentTime !== before) {
+            ignoreSeeked += 1;
+            await next("seeked");
+          }
+        }
         if (state === "restoring") state = audio.paused ? "ready" : "listening";
       }
       listen(audio, "play", () => {
@@ -191,6 +246,10 @@ export function renderMediaPlayerClient(userId?: string): string {
         if (typeof player.initMediaSession === "function") player.initMediaSession();
       });
       listen(audio, "seeked", () => {
+        if (ignoreSeeked > 0) {
+          ignoreSeeked -= 1;
+          return;
+        }
         if (state === "ready") state = "listening";
         save(true);
       });
@@ -198,6 +257,7 @@ export function renderMediaPlayerClient(userId?: string): string {
       listen(audio, "pause", () => save(true));
       listen(audio, "ended", () => save(true, true));
       listen(window, "pagehide", () => save(true));
+      showSaved();
       if (eager) restore();
       requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
       function destroy() {
