@@ -48,6 +48,7 @@ export function renderMediaPlayerClient(userId?: string): string {
     const progressTimers = new Map();
     const progressCache = new Map();
     const progressInflight = new Map();
+    let progressMapReady = false;
     const keyFor = (slug) => "pirate-radio-position:" + progressUserId + ":" + slug;
 
     function escapePlayerText(value) {
@@ -89,8 +90,19 @@ export function renderMediaPlayerClient(userId?: string): string {
       return false;
     }
 
+    function applyProgressMap(items) {
+      progressCache.clear();
+      progressMapReady = true;
+      if (!items || typeof items !== "object") return;
+      for (const slug of Object.keys(items)) {
+        const row = items[slug];
+        progressCache.set(slug, row ? row.positionSeconds : undefined);
+      }
+    }
+
     function readSavedProgress(slug) {
       if (progressCache.has(slug)) return Promise.resolve(progressCache.get(slug));
+      if (progressMapReady) return Promise.resolve(undefined);
       const existing = progressInflight.get(slug);
       if (existing) return existing;
       const pending = fetch("/progress/" + encodeURIComponent(slug), { cache: "no-store" })

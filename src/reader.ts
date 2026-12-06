@@ -456,6 +456,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       libraryItems = Array.isArray(manifest.items) ? manifest.items : [];
       const items = progress && progress.items;
       progressBySlug = items && typeof items === "object" && !Array.isArray(items) ? items : {};
+      applyProgressMap(progressBySlug);
       populateSourceFilter(libraryItems);
       renderLibrary();
     }

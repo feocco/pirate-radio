@@ -151,6 +151,7 @@ export class PirateRadioService {
       authenticator: this.authenticator,
     });
     const server = createServer((request, response) => {
+      attachRequestLog(request, response);
       void requestHandler(request, response).catch((error) => {
         console.error("[pirate-radio] request failed", error);
         if (!response.headersSent) json(response, 500, { error: "internal_error" });
@@ -956,6 +957,30 @@ export function parseAudioRange(
     return "invalid";
   }
   return { start, end: Math.min(end, size - 1) };
+}
+
+export function attachRequestLog(request: IncomingMessage, response: ServerResponse): void {
+  const startedAt = Date.now();
+  let logged = false;
+  const log = () => {
+    if (logged) return;
+    logged = true;
+    const route = `${request.method ?? "GET"} ${requestPathname(request.url)}`;
+    const status = response.headersSent ? response.statusCode : 0;
+    console.log(`[pirate-radio] ${JSON.stringify({ route, status, durationMs: Date.now() - startedAt })}`);
+  };
+  response.on("finish", log);
+  response.on("close", log);
+}
+
+function requestPathname(url: string | undefined): string {
+  const raw = url && url.length > 0 ? url : "/";
+  try {
+    return new URL(raw, "http://localhost").pathname;
+  } catch {
+    const query = raw.indexOf("?");
+    return query === -1 ? raw : raw.slice(0, query);
+  }
 }
 
 function json(response: ServerResponse, status: number, body: unknown): void {
