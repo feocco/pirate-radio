@@ -514,8 +514,8 @@ describe("credit errors on the queue", () => {
     });
     expect(result.ttsCalls).toBe(1);
     expect(result.notifications).toEqual([]);
-    expect(result.submissionsHtml).toContain("Failed. paused: xAI out of credits");
-    expect(result.submissionsHtml).not.toContain("Pirate Radio Failed");
+    expect(result.statusText).toContain("Failed. paused: xAI out of credits");
+    expect(result.statusText).not.toContain("Pirate Radio Failed");
     expect(result.reports.map((report) => report.kind)).toEqual(["error"]);
     expect(result.reports[0]).toMatchObject({
       provider: "xai",
@@ -653,7 +653,7 @@ describe("credit errors on the queue", () => {
       },
     ]);
     expect(result.reports).toHaveLength(1);
-    expect(result.submissionsHtml).toContain("Failed. paused: xAI out of credits");
+    expect(result.statusText).toContain("Failed. paused: xAI out of credits");
   });
 
   test("a credit report that throws still sends Pirate Radio Failed", async () => {
@@ -699,7 +699,7 @@ describe("credit errors on the queue", () => {
       error: "xAI tts failed (403)",
     });
     expect(result.notifications.map((notification) => notification.title)).toEqual(["Pirate Radio Failed"]);
-    expect(result.submissionsHtml).toContain("Failed. xAI tts failed (403)");
+    expect(result.statusText).toContain("Failed. xAI tts failed (403)");
     expect(result.reports).toEqual([]);
   });
 });
@@ -768,16 +768,15 @@ async function convertText(body: string, status: number, broker?: CreditBroker) 
         expect(queue.notifications.length + queue.reports.length).toBeGreaterThan(0);
       }
     });
-    const page = await fetch(`${queue.baseUrl}/queue`);
-    const html = await page.text();
-    const submissionsStart = html.indexOf('id="submissions"');
-    const submissionsHtml = html.slice(submissionsStart, html.indexOf("</main>", submissionsStart));
+    const listed = await fetch(`${queue.baseUrl}/submissions.json`);
+    const listedPayload = (await listed.json()) as { items: Array<{ title?: string; statusText?: string }> };
+    const row = listedPayload.items.find((item) => item.title === "Credit story");
     return {
       submission,
       notifications: queue.notifications,
       reports: queue.reports,
       ttsCalls: queue.ttsCalls(),
-      submissionsHtml,
+      statusText: row?.statusText ?? "",
     };
   } finally {
     await queue.stop();

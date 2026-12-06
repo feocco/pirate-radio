@@ -15,7 +15,7 @@ This directory is the maintained source for verifying Pirate Radio. Read this in
 ## Driving conventions
 
 - Start every seeded recipe from the baseline state.
-- Prefer the role and accessible name in the feature file over a CSS-only guess. The ids below are the ones the pages already expose: `#article-url`, `#queue-url`, `#library`, `#story-body`, `#article-player`, `#account-menu`.
+- Prefer the role and accessible name in the feature file over a CSS-only guess. The ids below are the ones the pages already expose: `#add-open`, `#add-url`, `#add-clipboard`, `#library`, `#story-body`, `#article-player`, `#account-menu`.
 - Treat commands as literal.
 - Browser drives go through `npm run verify:drive -- <step>`. With a recorded stack it only drives. With none, it launches, drives, and cleans up.
 - HTTP checks use `curl` against the state file's `publicUrl`.
@@ -41,5 +41,5 @@ Each feature file starts with an H1 and one paragraph. It then uses these H2 hea
 - [Health](./health.md) checks the anonymous liveness route and the locked library.
 - [Sign in and library](./auth-and-reader.md) checks the dev sign-in, the session, and the three seeded cards.
 - [Article](./article.md) opens one seeded article, its player, and its saved progress.
-- [Queue](./queue.md) checks the queue page on the scratch stack and conversion through `npm run qa`.
+- [Queue](./queue.md) checks the add sheet and the `/queue` redirect on the scratch stack, and conversion through `npm run qa`.
 - [Parser criteria](./parser-criteria.md) runs the First Things fixture through `evaluateCriteria`.

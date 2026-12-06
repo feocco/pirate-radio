@@ -234,12 +234,12 @@ The reader serves:
 
 - `/` for the audio library with cached article art, source filtering, and
   conversion-time sorting by default. Cards show the source and optional
-  article author.
+  article author. An Add button opens a bottom sheet. Paste a link, or use
+  the clipboard button. The sheet does not read the clipboard when it opens.
 - `/docs` for a browser-friendly summary of the service HTTP contract and
   `/openapi.json` for the OpenAPI 3.1 document.
-- `/queue` for recent RSS articles that have not been converted yet, with
-  search, pagination, async conversion buttons, pasted article URLs, and custom
-  text entry.
+- `/queue` and `/backlog` redirect to `/`. `GET /queue.json` is still the
+  feed snapshot.
 - `/article/<slug>` for a dedicated article page with audio and full text.
 - `/progress/<slug>` for private per-user cross-device playback and durable
   completion at 95% or the browser `ended` event.
@@ -248,13 +248,13 @@ The reader serves:
 - `/audio/<slug>.mp3`, `/images/<slug>.<ext>`, and optional
   `/alignment/<slug>.json` assets.
 
-The queue list is RSS-window-only in v1. It compares the current configured
-feeds against the library manifest, then queues selected articles through the
-same approval, extraction, TTS, and notification workflow used by mobile
-actions. Pasted Pirate Wires, Hyperdimensional, Substack `/p/...`, and X
-`/<username>/status/<id>` Article URLs can also be queued from the queue page.
-Custom title/text entries bypass article extraction and write directly into the
-same reader library after TTS generation.
+`GET /queue.json` compares the current configured feeds against the library
+manifest. `POST /queue/convert/<slug>` queues a selected feed article through
+the same approval, extraction, TTS, and notification workflow used by mobile
+actions. The library sheet queues a pasted Pirate Wires, Hyperdimensional,
+Substack `/p/...`, or X `/<username>/status/<id>` Article URL through
+`POST /queue/convert-url`. `POST /queue/convert-text` still accepts a custom
+title and text body and writes it into the same library after TTS.
 
 Set `PIRATE_RADIO_ENABLE_ALIGNMENT=true` to prototype word-level highlighting.
 When enabled, synthesis requests xAI TTS with `with_timestamps` and writes that

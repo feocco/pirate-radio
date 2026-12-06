@@ -170,7 +170,7 @@ the matching private `homelab-config` registration separately.
 - `npm run qa` (`tests/qa/`, Playwright, headless Chromium) builds, then boots
   its own hermetic stack: the real built `serve` on free ports, a temporary
   library, the `pirate_radio_qa` database, and a local OIDC issuer as
-  `qa.reader`. It submits a fixture Substack URL through `/queue`, waits for
+  `qa.reader`. It submits a fixture Substack URL from the library sheet, waits for
   the submission to succeed, and asserts the reader renders the title, the
   article text with comment and subscribe blocks removed, and the shared
   `src/mediaPlayer.ts` player with a loaded duration. A second test pins the

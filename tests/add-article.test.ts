@@ -1,29 +1,9 @@
 import { describe, expect, test } from "vitest";
-import {
-  addArticlePreviewEnabled,
-  addArticleVariantFromQuery,
-  articlePreviewFromStory,
-  buildArticlePreview,
-} from "../src/addArticle.js";
+import { articlePreviewFromStory, buildArticlePreview } from "../src/addArticle.js";
 import { renderReaderHtml } from "../src/reader.js";
 import type { Story } from "../src/types.js";
 
-const devEnv = { PIRATE_RADIO_DEV_STACK: "1", NODE_ENV: "development" } as NodeJS.ProcessEnv;
-
-describe("add article preview gate", () => {
-  test("stays off unless the dev stack is on and this process is not production", () => {
-    expect(addArticlePreviewEnabled({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(addArticlePreviewEnabled({ PIRATE_RADIO_DEV_STACK: "1", NODE_ENV: "production" })).toBe(false);
-    expect(addArticlePreviewEnabled({ NODE_ENV: "development" })).toBe(false);
-    expect(addArticlePreviewEnabled(devEnv)).toBe(true);
-    expect(addArticleVariantFromQuery("a", {} as NodeJS.ProcessEnv)).toBeUndefined();
-    expect(addArticleVariantFromQuery("a", { PIRATE_RADIO_DEV_STACK: "1", NODE_ENV: "production" })).toBeUndefined();
-    expect(addArticleVariantFromQuery("nope", devEnv)).toBeUndefined();
-    expect(addArticleVariantFromQuery("a", devEnv)).toBe("a");
-    expect(addArticleVariantFromQuery("b", devEnv)).toBe("b");
-    expect(addArticleVariantFromQuery("c", devEnv)).toBe("c");
-  });
-
+describe("add article preview", () => {
   test("a confirmed preview keeps the title and drops the article body", () => {
     const story = {
       title: "Harbor Lights After Midnight",
@@ -106,46 +86,23 @@ describe("add article preview gate", () => {
   });
 });
 
-describe("reader add prototypes", () => {
-  test("the default library has no add control and still links to the queue", () => {
+describe("library add sheet", () => {
+  test("the library opens one bottom sheet and does not link to the queue page", () => {
     const html = renderReaderHtml();
-    expect(html).not.toContain('id="add-form"');
-    expect(html).not.toContain('id="add-dialog"');
-    expect(html).not.toContain("/queue/preview");
-    expect(html).toContain('href="/queue"');
-    expect(html).toContain("source-filter");
-  });
-
-  test("option A is a command palette that posts to the existing queue", () => {
-    const html = renderReaderHtml(undefined, undefined, "a");
+    expect(html).toContain('class="button add-fab"');
+    expect(html).toContain("add-sheet");
     expect(html).toContain('id="add-dialog"');
-    expect(html).toContain("add-palette");
-    expect(html).toContain('id="add-kbd">Ctrl K</kbd>');
     expect(html).toContain("Paste link from clipboard?");
     expect(html).toContain("/queue/preview");
     expect(html).toContain("/queue/convert-url");
-    expect(html).toContain('href="/queue"');
-    expect(html).not.toContain('class="button add-fab"');
     expect(html).toContain('event.key.toLowerCase() === "k"');
     expect(html).toContain("navigator.clipboard.readText");
-    expect(html).toContain(".add-preview[hidden]");
-    expect(html).toContain("flex-direction: column");
-  });
-
-  test("option B is an inline bar and option C is a sheet", () => {
-    const bar = renderReaderHtml(undefined, undefined, "b");
-    expect(bar).toContain('class="add-bar"');
-    expect(bar).toContain("Paste link from clipboard?");
-    expect(bar).not.toContain('id="add-dialog"');
-    expect(bar).not.toContain('class="button add-fab"');
-    expect(bar).toContain('href="/queue"');
-
-    const sheet = renderReaderHtml(undefined, undefined, "c");
-    expect(sheet).toContain('class="button add-fab"');
-    expect(sheet).toContain("add-sheet");
-    expect(sheet).toContain('id="add-dialog"');
-    expect(sheet).toContain("Paste link from clipboard?");
-    expect(sheet).toContain("/queue/convert-url");
-    expect(sheet).toContain('href="/queue"');
+    expect(html).toContain("clipboardButton.addEventListener");
+    expect(html).toContain('input.addEventListener("paste"');
+    expect(html).not.toContain("add-palette");
+    expect(html).not.toContain('class="add-bar"');
+    expect(html).not.toContain('href="/queue"');
+    expect(html).not.toContain("Draft preview");
+    expect(html).toContain("source-filter");
   });
 });

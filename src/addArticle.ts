@@ -2,8 +2,6 @@ import { validateArticleUrl } from "./backlog.js";
 import { publicFailureReason } from "./notifications.js";
 import type { Story } from "./types.js";
 
-export type AddArticleVariant = "a" | "b" | "c";
-
 export interface ArticlePreview {
   ok: true;
   title: string;
@@ -18,19 +16,6 @@ export interface ArticlePreview {
 export type ArticlePreviewResult =
   | { status: 200; body: ArticlePreview }
   | { status: 400; body: { ok: false; error: string } };
-
-export function addArticlePreviewEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.PIRATE_RADIO_DEV_STACK === "1" && env.NODE_ENV !== "production";
-}
-
-export function addArticleVariantFromQuery(
-  value: string | null,
-  env: NodeJS.ProcessEnv = process.env,
-): AddArticleVariant | undefined {
-  if (!addArticlePreviewEnabled(env)) return undefined;
-  if (value === "a" || value === "b" || value === "c") return value;
-  return undefined;
-}
 
 export function articlePreviewFromStory(
   story: Pick<Story, "title" | "author" | "tagline">,
@@ -84,46 +69,25 @@ export async function buildArticlePreview(
 
 export interface AddArticleParts {
   css: string;
-  switcher: string;
-  beforeToolbar: string;
-  wrapFilters: boolean;
-  toolbarEnd: string;
   activity: string;
   tail: string;
 }
 
-export function addArticleParts(variant: AddArticleVariant): AddArticleParts {
+export function addArticleParts(): AddArticleParts {
   return {
     css: addArticleCss,
-    switcher: renderSwitcher(variant),
-    beforeToolbar: variant === "b" ? renderBar() : "",
-    wrapFilters: variant === "a",
-    toolbarEnd: variant === "a" ? renderPaletteButton() : "",
-    activity: renderActivity(),
-    tail: `${variant === "c" ? renderSheet() : ""}${variant === "a" ? renderPaletteDialog() : ""}${renderAddArticleScript(variant)}`,
+    activity: `<section id="add-activity" class="add-activity wrap" hidden aria-live="polite"><div class="kicker">Added</div><div id="add-activity-list" class="add-activity-list"></div></section>`,
+    tail: `${renderSheet()}${renderAddArticleScript()}`,
   };
 }
 
 const addArticleCss = `
-  .add-switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-top: var(--space-3); color: var(--ink-muted); font-size: var(--text-sm); font-weight: 700; }
-  .add-switch a { color: inherit; text-decoration: none; }
-  .add-switch a[aria-current="page"] { color: var(--ink); border-bottom: 2px solid var(--accent); }
-  .add-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-  .add-kbd { margin-left: 8px; padding: 1px 5px; border: 1px solid currentColor; font-family: var(--sans); font-size: 11px; font-weight: 700; }
-  .add-bar-block { margin-top: var(--space-4); }
-  .add-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
-  .add-bar .search { width: 100%; min-width: 0; font-size: var(--text-md); }
-  .add-expand { grid-column: 1 / -1; display: grid; gap: var(--space-2); }
   .add-dialog { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
   .add-dialog::backdrop { background: rgba(22, 21, 15, 0.5); }
-  .add-dialog[open] { display: flex; flex-direction: column; }
-  .add-palette[open] { align-items: center; justify-content: center; padding: var(--space-4); }
-  .add-sheet[open] { align-items: center; justify-content: flex-end; }
-  .add-preview[hidden], .add-expand[hidden], .add-recent[hidden], .add-activity[hidden] { display: none; }
-  .add-panel { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--paper-raised); border: 1px solid var(--rule); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.16); }
+  .add-dialog[open] { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .add-preview[hidden], .add-recent[hidden], .add-activity[hidden] { display: none; }
+  .add-panel { display: grid; gap: var(--space-2); width: min(560px, 100%); max-height: min(88vh, 760px); overflow: auto; padding: var(--space-4); padding-bottom: max(var(--space-4), env(safe-area-inset-bottom)); background: var(--paper-raised); border: 1px solid var(--rule); border-bottom: 0; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.16); }
   .add-panel .search { width: 100%; min-width: 0; font-size: var(--text-md); }
-  .add-palette .add-panel { width: min(560px, 100%); max-height: min(80vh, 720px); overflow: auto; }
-  .add-sheet .add-panel { width: min(560px, 100%); max-height: min(88vh, 760px); overflow: auto; border-bottom: 0; padding-bottom: max(var(--space-4), env(safe-area-inset-bottom)); }
   .add-panel-head { display: grid; gap: var(--space-1); }
   .add-preview { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--rule-soft); background: var(--paper); }
   .add-preview h2 { font-size: var(--text-xl); }
@@ -138,93 +102,40 @@ const addArticleCss = `
   .add-fab:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
   .add-fab-spacer { height: 80px; }
   @media (max-width: 760px) {
-    .add-filters, .add-toolbar { width: 100%; }
-    .add-bar { grid-template-columns: 1fr; }
-    .add-palette[open] { padding: 0; align-items: stretch; }
-    .add-palette .add-panel, .add-sheet .add-panel { width: 100%; box-shadow: none; }
-    .add-palette .add-panel { max-height: 100%; }
-    .add-sheet .add-panel { max-height: 92vh; }
+    .add-panel { width: 100%; max-height: 92vh; box-shadow: none; }
   }
 `;
 
-function renderSwitcher(variant: AddArticleVariant): string {
-  const link = (id: AddArticleVariant, label: string) =>
-    `<a href="/?add=${id}"${variant === id ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `<nav class="add-switch wrap" aria-label="Draft add article previews"><span>Draft preview. The Queue page is unchanged.</span>${link("a", "Palette")}${link("b", "Bar")}${link("c", "Sheet")}<a href="/queue">Queue</a></nav>`;
-}
-
-function renderPaletteButton(): string {
-  return `<button id="add-open" class="button add-toolbar" type="button" aria-haspopup="dialog" aria-controls="add-dialog" aria-keyshortcuts="Control+K">Add <kbd class="add-kbd" id="add-kbd">Ctrl K</kbd></button>`;
-}
-
-function previewFields(includeClose: boolean): string {
-  return `<div id="add-preview" class="add-preview" hidden>
-    <p class="meta" id="add-preview-site"></p>
-    <h2 id="add-preview-title"></h2>
-    <p class="meta" id="add-preview-meta"></p>
-    <p class="tagline" id="add-preview-tagline"></p>
-  </div>
-  <div class="add-actions">
-    <button id="add-submit" class="button" type="submit" disabled>Add to queue</button>
-    ${includeClose ? `<button id="add-close" class="button secondary" type="button">Close</button>` : ""}
-    <div id="add-status" class="status" role="status"></div>
-  </div>
-  ${includeClose ? `<div id="add-recent" class="add-recent" hidden></div>` : ""}`;
-}
-
-function linkField(): string {
-  return `<input id="add-url" class="search" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Paste an article link" aria-label="Article link">
-    <button id="add-clipboard" class="button secondary" type="button">Paste link from clipboard?</button>`;
-}
-
-function renderBar(): string {
-  return `<div class="add-bar-block wrap">
-    <div class="kicker">Add an article</div>
-    <form id="add-form" class="add-bar" novalidate>
-      ${linkField()}
-      <div id="add-expand" class="add-expand" hidden>
-        ${previewFields(false)}
-      </div>
-    </form>
-  </div>`;
-}
-
-function renderPaletteDialog(): string {
-  return `<dialog id="add-dialog" class="add-dialog add-palette" aria-labelledby="add-title">
-    <form id="add-form" class="add-panel" novalidate>
-      <div class="add-panel-head">
-        <h2 id="add-title">Add an article</h2>
-        <p class="meta">Paste a link, or use the clipboard button.</p>
-      </div>
-      ${linkField()}
-      ${previewFields(true)}
-    </form>
-  </dialog>`;
-}
-
 function renderSheet(): string {
-  return `<button id="add-open" class="button add-fab" type="button" aria-haspopup="dialog" aria-controls="add-dialog">Add</button>
+  return `<button id="add-open" class="button add-fab" type="button" aria-haspopup="dialog" aria-controls="add-dialog" aria-keyshortcuts="Control+K">Add</button>
     <dialog id="add-dialog" class="add-dialog add-sheet" aria-labelledby="add-title">
       <form id="add-form" class="add-panel" novalidate>
         <div class="add-panel-head">
           <h2 id="add-title">Add an article</h2>
           <p class="meta">Paste a link, or use the clipboard button.</p>
         </div>
-        ${linkField()}
-        ${previewFields(true)}
+        <input id="add-url" class="search" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Paste an article link" aria-label="Article link">
+        <button id="add-clipboard" class="button secondary" type="button">Paste link from clipboard?</button>
+        <div id="add-preview" class="add-preview" hidden>
+          <p class="meta" id="add-preview-site"></p>
+          <h2 id="add-preview-title"></h2>
+          <p class="meta" id="add-preview-meta"></p>
+          <p class="tagline" id="add-preview-tagline"></p>
+        </div>
+        <div class="add-actions">
+          <button id="add-submit" class="button" type="submit" disabled>Add to queue</button>
+          <button id="add-close" class="button secondary" type="button">Close</button>
+          <div id="add-status" class="status" role="status"></div>
+        </div>
+        <div id="add-recent" class="add-recent" hidden></div>
       </form>
     </dialog>
     <div class="add-fab-spacer"></div>`;
 }
 
-function renderActivity(): string {
-  return `<section id="add-activity" class="add-activity wrap" hidden aria-live="polite"><div class="kicker">Added</div><div id="add-activity-list" class="add-activity-list"></div></section>`;
-}
-
-function renderAddArticleScript(variant: AddArticleVariant): string {
+function renderAddArticleScript(): string {
   return `<script>
 (() => {
-  const addVariant = ${JSON.stringify(variant)};
   const dialog = document.getElementById("add-dialog");
   const form = document.getElementById("add-form");
   const input = document.getElementById("add-url");
@@ -232,16 +143,12 @@ function renderAddArticleScript(variant: AddArticleVariant): string {
   const preview = document.getElementById("add-preview");
   const submit = document.getElementById("add-submit");
   const status = document.getElementById("add-status");
-  const expand = document.getElementById("add-expand");
-  const kbd = document.getElementById("add-kbd");
   let addPreviewToken = 0;
   let addPreviewTimer;
   let addPollTimer;
   let addReadyUrl = "";
   let addPreviewTitle = "";
   let watchedUrl = "";
-
-  if (kbd && /Mac|iPhone|iPad/.test(navigator.userAgent)) kbd.textContent = "⌘K";
 
   function addUrlIn(value) {
     const match = String(value || "").match(/https?:\\/\\/[^\\s<>"']+/i);
@@ -256,10 +163,6 @@ function renderAddArticleScript(variant: AddArticleVariant): string {
     }
   }
 
-  function addReveal() {
-    if (expand) expand.hidden = false;
-  }
-
   function addClearPreview() {
     addPreviewToken += 1;
     addReadyUrl = "";
@@ -268,11 +171,9 @@ function renderAddArticleScript(variant: AddArticleVariant): string {
     preview.hidden = true;
     status.className = "status";
     status.textContent = "";
-    if (expand) expand.hidden = true;
   }
 
   function addShowPreview(payload) {
-    addReveal();
     preview.hidden = false;
     const site = document.getElementById("add-preview-site");
     const title = document.getElementById("add-preview-title");
@@ -328,7 +229,6 @@ function renderAddArticleScript(variant: AddArticleVariant): string {
     submit.disabled = true;
     status.className = "status";
     status.textContent = "Reading the page.";
-    addReveal();
     preview.hidden = true;
     let payload = {};
     try {
@@ -479,7 +379,7 @@ function renderAddArticleScript(variant: AddArticleVariant): string {
     });
   }
   document.addEventListener("keydown", (event) => {
-    if (addVariant === "b" || !dialog) return;
+    if (!dialog) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       if (dialog.open) dialog.close();

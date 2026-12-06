@@ -171,21 +171,14 @@ async function articleChecks(page, state) {
 }
 
 async function queueChecks(page, state) {
-  await page.getByRole("link", { name: "Queue" }).click();
-  await page.waitForURL((url) => url.pathname === "/queue");
-  await page.locator("#article-url").waitFor();
-  assert((await page.locator("#queue-url").innerText()) === "Convert URL", "Convert URL label mismatch");
-  await page.locator("#custom-title").waitFor();
-  await page.locator("#queue-text").waitFor();
-  const micron = page.locator(".queue-row", { hasText: "Inside Micron's Attempts" });
-  await micron.waitFor();
-  assert(await micron.getByRole("button", { name: "Convert", exact: true }).count() === 1, "Micron row has no Convert button");
-  assert(await page.getByText("Monday: Three Morning Takes").count() === 0, "filtered morning-takes row is visible");
-  const submissions = page.locator("#submissions");
-  await submissions.getByRole("heading", { name: expectedArticles[0].title }).waitFor();
-  const submissionText = await submissions.innerText();
-  assert(submissionText.includes("Succeeded"), "seeded submission is not Succeeded");
-  assert(submissionText.includes("demo.reader"), "seeded submission is missing demo.reader");
+  await page.goto(`${state.publicUrl}/queue`);
+  await page.waitForURL((url) => url.pathname === "/");
+  assert(await page.getByRole("link", { name: "Queue" }).count() === 0, "Queue nav link is still present");
+  await page.locator("#add-open").click();
+  await page.locator("#add-url").waitFor();
+  assert((await page.locator("#add-url").inputValue()) === "", "add field is not empty when the sheet opens");
+  await page.locator("#add-clipboard").waitFor();
+  assert(await page.locator("#add-submit").isDisabled(), "Add to queue is enabled before a link");
   const queueResponse = await page.request.get(`${state.publicUrl}/queue.json`);
   const queueBody = await queueResponse.json();
   writeJson(state.evidenceDir, "queue.json", queueBody);
@@ -209,8 +202,8 @@ async function queueChecks(page, state) {
   await page.screenshot({ path: path.join(state.evidenceDir, "queue.png"), fullPage: true });
   log(state.evidenceDir, "queue.json Inside Micron's Attempts");
   log(state.evidenceDir, "submissions.json seeded succeeded");
-  log(state.evidenceDir, "queue micron visible");
-  log(state.evidenceDir, "queue convert not clicked");
+  log(state.evidenceDir, "add sheet open");
+  log(state.evidenceDir, "queue redirected home");
 }
 
 async function withPage(state, fn) {
