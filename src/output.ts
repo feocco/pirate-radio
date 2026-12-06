@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import { join } from "node:path";
 import type { Story, WrittenStoryOutputs } from "./types.js";
 
@@ -16,7 +17,7 @@ export async function writeStoryOutputs(
   const jsonPath = join(jsonDir, `${slug}.json`);
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
-  await writeFile(jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
+  await writeJsonAtomic(jsonPath, story);
 
   return { slug, textPath, jsonPath };
 }

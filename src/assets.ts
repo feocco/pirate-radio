@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeBytesAtomic } from "./atomicWrite.js";
 import { extname, join } from "node:path";
 
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 30_000;
@@ -30,10 +30,8 @@ export async function cacheStoryImage(input: CacheStoryImageInput): Promise<Cach
 
   const contentType = response.headers.get("content-type") ?? undefined;
   const extension = extensionForImage(input.imageUrl, contentType);
-  const imageDir = join(input.libraryDir, "images");
-  const imagePath = join(imageDir, `${input.slug}${extension}`);
-  await mkdir(imageDir, { recursive: true });
-  await writeFile(imagePath, Buffer.from(await response.arrayBuffer()));
+  const imagePath = join(input.libraryDir, "images", `${input.slug}${extension}`);
+  await writeBytesAtomic(imagePath, Buffer.from(await response.arrayBuffer()));
 
   return {
     imagePath,

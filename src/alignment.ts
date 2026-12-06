@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import { basename, join } from "node:path";
 import { noteXaiSucceeded } from "./credits.js";
 import type { TimedWord } from "./tts/types.js";
@@ -25,10 +26,8 @@ export async function writeAlignment(input: WriteAlignmentInput): Promise<Alignm
   const result = input.words
     ? { words: input.words }
     : await (input.transcribe ?? transcribeWithXai)(input.audioPath);
-  const alignmentDir = join(input.libraryDir, "alignment");
-  const alignmentPath = join(alignmentDir, `${input.slug}.json`);
-  await mkdir(alignmentDir, { recursive: true });
-  await writeFile(alignmentPath, `${JSON.stringify(result, null, 2)}\n`, "utf8");
+  const alignmentPath = join(input.libraryDir, "alignment", `${input.slug}.json`);
+  await writeJsonAtomic(alignmentPath, result);
   return {
     alignmentPath,
     alignmentUrl: `/alignment/${input.slug}.json`,

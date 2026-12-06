@@ -1,5 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import type { ArticleFeedConfig, PirateArticle } from "./feed.js";
 const stateWriteQueues = new Map<string, Promise<void>>();
 
@@ -70,10 +70,7 @@ export function baselineNewFeeds(
 export async function writeState(statePath: string, state: PirateRadioState): Promise<void> {
   const previous = stateWriteQueues.get(statePath) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(async () => {
-    await mkdir(dirname(statePath), { recursive: true });
-    const temporary = `${statePath}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-    await rename(temporary, statePath);
+    await writeJsonAtomic(statePath, state);
   });
   stateWriteQueues.set(statePath, next);
   try {

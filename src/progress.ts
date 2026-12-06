@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import { join } from "node:path";
 
 const DEFAULT_USER_ID = "default";
@@ -102,11 +103,7 @@ async function writeProgressStoreAtomically(
   libraryDir: string,
   store: PlaybackProgressStore,
 ): Promise<void> {
-  await mkdir(libraryDir, { recursive: true });
-  const targetPath = progressPath(libraryDir);
-  const tempPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tempPath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
-  await rename(tempPath, targetPath);
+  await writeJsonAtomic(progressPath(libraryDir), store);
 }
 
 function emptyPlaybackProgressStore(): PlaybackProgressStore {
