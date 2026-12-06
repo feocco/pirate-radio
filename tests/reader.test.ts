@@ -99,6 +99,14 @@ describe("reader page", () => {
     expect(html).toContain("/library.json");
     expect(html).toContain("localStorage");
     expect(html).toContain("source-filter");
+    expect(html).toContain("reading-filter");
+    expect(html).toContain("Filter by progress");
+    expect(html).toContain('option[value="unread"]');
+    expect(html).toContain('url.searchParams.set("unread", "1")');
+    expect(html).toContain("No unread articles.");
+    expect(html).toContain("Every article has been started.");
+    expect(html).toContain("No unread articles for this source.");
+    expect(html).toContain("unread-mark");
     expect(html).toContain("sort-order");
     expect(html).toContain("filterLibraryItems");
     expect(html).toContain("sortLibraryItems");

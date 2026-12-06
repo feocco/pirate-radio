@@ -665,6 +665,10 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       );
       return;
     }
+    if (request.method === "GET" && url.pathname === "/progress") {
+      json(response, 200, { items: await options.store.listProgress(principal.user.id) });
+      return;
+    }
     if (request.method === "GET" && url.pathname.startsWith("/progress/")) {
       const slug = decodeURIComponent(url.pathname.slice("/progress/".length));
       const progress = await options.store.progress(principal.user.id, slug);
