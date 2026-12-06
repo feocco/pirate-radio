@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { PirateRadioConfig } from "../src/config.js";
 import { appendLibraryItem } from "../src/library.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
+import { readPlayerRows } from "./playerLayout.js";
 import { FakeAuthenticator, MemoryStore, adminUser } from "./support/fakes.js";
 
 const QUIET_MS = 3_000;
@@ -145,8 +146,16 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     await rm(libraryDir, { recursive: true, force: true });
   });
 
-  async function open(path: string, viewport: { width: number; height: number } = { width: 1280, height: 720 }) {
-    const page = await browser.newPage({ viewport, colorScheme: "light" });
+  async function open(
+    path: string,
+    viewport: { width: number; height: number } = { width: 1280, height: 720 },
+    options: { reducedMotion?: boolean } = {},
+  ) {
+    const page = await browser.newPage({
+      viewport,
+      colorScheme: "light",
+      reducedMotion: options.reducedMotion ? "reduce" : undefined,
+    });
     const requests: Array<{ method: string; path: string; body: string | null }> = [];
     const errors: Error[] = [];
     page.on("request", (request) => {
@@ -325,6 +334,48 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
           return button.contains(hit);
         }));
         expect(tappable, "more stays clear of Add").toEqual([true, true, true, true]);
+      }
+      expect(errors).toEqual([]);
+      await page.close();
+    }
+  });
+
+  test("transport and more-options controls stay inside the card and off each other", { timeout: 40_000 }, async () => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 720 },
+    ]) {
+      const { page, errors } = await open("/", viewport, { reducedMotion: true });
+      await page.locator(".item h2").nth(3).waitFor();
+      const count = await page.locator(".item").count();
+      for (let index = 0; index < count; index += 1) {
+        const card = page.locator(".item").nth(index);
+        await card.locator(".shk-btn_more").scrollIntoViewIfNeeded();
+        const closed = await card.evaluate(readPlayerRows);
+        expect(closed.basicOverlaps, `${viewport.width}px transport`).toEqual([]);
+        expect(closed.basicOutside, `${viewport.width}px transport inside card`).toEqual([]);
+        expect(closed.dotsTappable, `${viewport.width}px dots`).toBe(true);
+
+        await card.locator(".shk-btn_more").click();
+        await expect.poll(() => card.locator(".shk").getAttribute("data-extra"), { timeout: 2_000 }).toBe("");
+        // Chromium reports no cast devices, so the button the player added stays hidden.
+        await card.locator(".shk-btn_cast").evaluate((button) => {
+          (button as HTMLElement).hidden = false;
+        });
+        const opened = await card.evaluate(readPlayerRows);
+        expect(opened.extraNames, `${viewport.width}px more options`).toEqual(
+          expect.arrayContaining(["toggle volume", "download", "Cast", "more controls"]),
+        );
+        expect(opened.extraOverlaps, `${viewport.width}px more options`).toEqual([]);
+        expect(opened.extraOutside, `${viewport.width}px more options inside card`).toEqual([]);
+        expect(opened.dotsTappable, `${viewport.width}px dots while open`).toBe(true);
+
+        await card.locator(".shk").evaluate((player) => player.setAttribute("data-cast", ""));
+        const casting = await card.evaluate(readPlayerRows);
+        expect(casting.extraOverlaps, `${viewport.width}px while casting`).toEqual([]);
+        expect(casting.extraOutside, `${viewport.width}px while casting`).toEqual([]);
+        expect(casting.dotsTappable, `${viewport.width}px dots while casting`).toBe(true);
+        await card.locator(".shk-btn_more").click();
       }
       expect(errors).toEqual([]);
       await page.close();

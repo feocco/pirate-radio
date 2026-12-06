@@ -128,8 +128,12 @@ const sharedCss = `
   .media-player.compact .shk-body { height: auto; }
   .media-player.compact .shk-main { width: 100%; max-width: none; padding: 0; align-items: center; justify-content: center; }
   /* The same inset on both sides keeps play on the bar's center and leaves
-     the more button clear of the 56px Add button. */
-  .media-player.compact .shk-controls { width: 100%; max-width: none; flex: 1 1 auto; margin: 0; box-sizing: border-box; padding-inline: max(0px, min(48px, (100% - 232px) / 2)); }
+     the more button clear of the 56px Add button. Shikwasa pins the extra
+     row to this box and reserves 44px, the more button's width, so the row
+     has to take the same inset or its last control lands on that button. */
+  .media-player.compact .shk-controls { --player-edge: max(0px, min(48px, (100% - 232px) / 2)); width: 100%; max-width: none; flex: 1 1 auto; margin: 0; box-sizing: border-box; padding-inline: var(--player-edge); }
+  .media-player.compact .shk-controls_extra { right: var(--player-edge); }
+  .media-player.compact .shk[data-extra] .shk-controls_extra { width: calc(100% - 44px - (2 * var(--player-edge))); }
   .media-player.compact .shk-controls_basic { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto; align-items: center; }
   .media-player.compact .shk-btn_speed { grid-column: 1; justify-self: start; }
   .media-player.compact .shk-btn_backward { grid-column: 3; }

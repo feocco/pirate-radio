@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readPlayerRows } from "../playerLayout.js";
 import { QA_XAI_KEY, startQaStack, UNSUPPORTED_SERVICE_TOKEN, type QaStack } from "./stack.js";
 
 const TITLE = "Harbor Lights After Midnight";
@@ -86,6 +87,46 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
     imageUrl: `/images/${slug}.webp`,
     imageOrigin: "og",
   });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const cards = page.locator(".item");
+    expect(await cards.count()).toBeGreaterThan(0);
+    for (let index = 0; index < (await cards.count()); index += 1) {
+      const row = cards.nth(index);
+      await row.locator(".shk-btn_more").scrollIntoViewIfNeeded();
+      const closed = await row.evaluate(readPlayerRows);
+      expect(closed.basicOverlaps, `${viewport.width}px transport`).toEqual([]);
+      expect(closed.basicOutside, `${viewport.width}px transport inside the card`).toEqual([]);
+      expect(closed.dotsTappable, `${viewport.width}px dots`).toBe(true);
+
+      await row.locator(".shk-btn_more").click();
+      await expect.poll(() => row.locator(".shk").getAttribute("data-extra")).toBe("");
+      // Chromium reports no cast devices, so the button the player added stays hidden.
+      await row.locator(".shk-btn_cast").evaluate((button) => {
+        (button as HTMLElement).hidden = false;
+      });
+      const opened = await row.evaluate(readPlayerRows);
+      expect(opened.extraNames, `${viewport.width}px more options`).toEqual(
+        expect.arrayContaining(["toggle volume", "download", "Cast", "more controls"]),
+      );
+      expect(opened.extraOverlaps, `${viewport.width}px more options`).toEqual([]);
+      expect(opened.extraOutside, `${viewport.width}px more options inside the card`).toEqual([]);
+      expect(opened.dotsTappable, `${viewport.width}px dots while open`).toBe(true);
+
+      await row.locator(".shk").evaluate((player) => player.setAttribute("data-cast", ""));
+      const casting = await row.evaluate(readPlayerRows);
+      expect(casting.extraOverlaps, `${viewport.width}px while casting`).toEqual([]);
+      expect(casting.extraOutside, `${viewport.width}px while casting`).toEqual([]);
+      expect(casting.dotsTappable, `${viewport.width}px dots while casting`).toBe(true);
+      await row.locator(".shk-btn_more").click();
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   const audioResponse = page.waitForResponse((response) => new URL(response.url()).pathname === `/audio/${slug}.mp3`);
   await card.locator(`a.readlink[href="/article/${slug}"]`).click();

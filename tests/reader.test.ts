@@ -123,7 +123,8 @@ describe("reader page", () => {
     expect(html).toContain('footer.className = "card-player-footer"');
     expect(html).toContain("footer.append(actions, playerHost)");
     expect(html).toContain("section.append(image, content, footer)");
-    expect(html).toContain(".media-player.compact .shk-controls { width: 100%; max-width: none; flex: 1 1 auto; margin: 0; box-sizing: border-box; padding-inline: max(0px, min(48px, (100% - 232px) / 2)); }");
+    expect(html).toContain(".media-player.compact .shk-controls { --player-edge: max(0px, min(48px, (100% - 232px) / 2)); width: 100%; max-width: none; flex: 1 1 auto; margin: 0; box-sizing: border-box; padding-inline: var(--player-edge); }");
+    expect(html).toContain(".media-player.compact .shk[data-extra] .shk-controls_extra { width: calc(100% - 44px - (2 * var(--player-edge))); }");
     expect(html).toContain(".media-player.compact .shk-btn_toggle { grid-column: 4; }");
     expect(html).not.toContain("margin-left: 0; margin-right: auto");
     expect(html).toContain(".card-player-footer { grid-column: 1 / -1;");
