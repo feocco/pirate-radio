@@ -360,7 +360,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
         await expect.poll(() => card.locator(".shk").getAttribute("data-extra"), { timeout: 2_000 }).toBe("");
         // Chromium reports no cast devices, so the button the player added stays hidden.
         await card.locator(".shk-btn_cast").evaluate((button) => {
-          button.hidden = false;
+          (button as HTMLElement).hidden = false;
         });
         const opened = await card.evaluate(readPlayerRows);
         expect(opened.extraNames, `${viewport.width}px more options`).toEqual(

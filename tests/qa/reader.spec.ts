@@ -108,7 +108,7 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
       await expect.poll(() => row.locator(".shk").getAttribute("data-extra")).toBe("");
       // Chromium reports no cast devices, so the button the player added stays hidden.
       await row.locator(".shk-btn_cast").evaluate((button) => {
-        button.hidden = false;
+        (button as HTMLElement).hidden = false;
       });
       const opened = await row.evaluate(readPlayerRows);
       expect(opened.extraNames, `${viewport.width}px more options`).toEqual(
