@@ -172,13 +172,15 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     const toggles = page.locator(".item .shk-btn_toggle");
     const titles = page.locator(".item h2");
     const visibleToggles = () => toggles.evaluateAll((buttons) => buttons.filter((button) => button.checkVisibility()).length);
+    const progressMaps = () => requests.filter((request) => request.method === "GET" && request.path === "/progress").length;
     const traffic = () => ({
       manifest: hits("GET", "/library.json"),
       audio: hits("GET", "/audio/"),
+      maps: progressMaps(),
       reads: hits("GET", "/progress/"),
       writes: hits("PUT", "/progress/"),
     });
-    const untouched = { manifest: 1, audio: 0, reads: 4, writes: 0 };
+    const untouched = { manifest: 1, audio: 0, maps: 1, reads: 0, writes: 0 };
     const seededRows = structuredClone([...store.progressRows]);
 
     await toggles.nth(3).waitFor();
@@ -211,7 +213,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     await expect.poll(() => written().length).toBeGreaterThan(0);
     const audioPaths = requests.filter((request) => request.method === "GET" && request.path.startsWith("/audio/")).map((request) => request.path);
     expect(new Set(audioPaths), "only the played card loads audio").toEqual(new Set(["/audio/bravo.mp3"]));
-    expect(hits("GET", "/progress/"), "one progress read per card").toBe(4);
+    expect(hits("GET", "/progress/"), "library reads the progress map, not each card").toBe(0);
+    expect(progressMaps(), "one progress map for the library").toBe(1);
     expect(Math.min(...written().map(([, seconds]) => seconds)), "no pre-restore zero write").toBeGreaterThanOrEqual(42);
 
     // Pause can still queue the 2.5s progress write. Let it land before counting teardown.
@@ -248,6 +251,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
       expect(hits("GET", "/audio/"), "no audio before play").toBe(0);
 
       const reads = hits("GET", "/progress/");
+      const maps = requests.filter((request) => request.method === "GET" && request.path === "/progress").length;
       await page.reload();
       await page.locator(".item h2").nth(3).waitFor();
       await expect.poll(() => libraryPlayback(page), { timeout: 5_000 }).toMatchObject({
@@ -257,7 +261,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
         Gap: { now: "00:00", duration: "--:--", played: 0, handleDisabled: true },
       });
       expect(hits("GET", "/audio/"), "reload fetches no audio").toBe(0);
-      expect(hits("GET", "/progress/"), "reload reads progress again").toBe(reads * 2);
+      expect(hits("GET", "/progress/"), "reload does not read each card").toBe(reads);
+      expect(requests.filter((request) => request.method === "GET" && request.path === "/progress").length, "reload reads the progress map again").toBe(maps + 1);
 
       const bravo = page.locator(".item", { hasText: "Bravo" });
       await bravo.locator(".shk-btn_toggle").click();

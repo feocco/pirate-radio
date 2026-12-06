@@ -142,10 +142,12 @@ function renderAddArticleScript(): string {
   const preview = document.getElementById("add-preview");
   const submit = document.getElementById("add-submit");
   const status = document.getElementById("add-status");
+  const addPreviewTimeoutMs = 4000;
   let addPreviewToken = 0;
   let addPreviewTimer;
+  let addPreviewController;
   let addPollTimer;
-  let addReadyUrl = "";
+  let addPreviewFor = "";
   let addPreviewTitle = "";
   let watchedUrl = "";
 
@@ -162,9 +164,21 @@ function renderAddArticleScript(): string {
     }
   }
 
+  function addSiteLabel(value) {
+    try {
+      const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, "");
+      if (host === "x.com" || host === "mobile.x.com" || host === "twitter.com" || host === "mobile.twitter.com") return "X";
+      return host || "Article";
+    } catch {
+      return "Article";
+    }
+  }
+
   function addClearPreview() {
     addPreviewToken += 1;
-    addReadyUrl = "";
+    addPreviewController?.abort();
+    clearTimeout(addPreviewTimer);
+    addPreviewFor = "";
     addPreviewTitle = "";
     submit.disabled = true;
     preview.hidden = true;
@@ -224,34 +238,32 @@ function renderAddArticleScript(): string {
 
   async function addLoadPreview(url) {
     const token = ++addPreviewToken;
-    addReadyUrl = "";
-    submit.disabled = true;
-    status.className = "status";
-    status.textContent = "Reading the page.";
+    addPreviewController?.abort();
+    const controller = new AbortController();
+    addPreviewController = controller;
+    const timeout = setTimeout(() => controller.abort(), addPreviewTimeoutMs);
+    addPreviewFor = url;
+    submit.disabled = false;
     preview.hidden = true;
-    let payload = {};
+    let payload = null;
     try {
       const response = await fetch("/queue/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url }),
+        signal: controller.signal,
       });
-      payload = await response.json();
+      const body = await response.json().catch(() => null);
       if (token !== addPreviewToken) return;
-      if (!response.ok || !payload.ok) {
-        status.className = "status error";
-        status.textContent = payload.error || "Could not read that link.";
-        return;
-      }
-    } catch (error) {
+      if (response.ok && body && body.ok) payload = body;
+    } catch {
       if (token !== addPreviewToken) return;
-      status.className = "status error";
-      status.textContent = error.message || "Could not read that link.";
-      return;
+    } finally {
+      clearTimeout(timeout);
     }
-    addShowPreview(payload);
-    addReadyUrl = url;
-    submit.disabled = false;
+    if (token !== addPreviewToken) return;
+    addShowPreview(payload || { site: addSiteLabel(url), confirmed: false });
+    status.className = "status";
     status.textContent = "";
   }
 
@@ -267,7 +279,8 @@ function renderAddArticleScript(): string {
         return;
       }
       input.value = found;
-      await addLoadPreview(found);
+      submit.disabled = false;
+      void addLoadPreview(found);
     } catch {
       status.className = "status";
       status.textContent = "Clipboard is blocked. Paste the link into the field.";
@@ -308,8 +321,10 @@ function renderAddArticleScript(): string {
 
   async function addEnqueue(event) {
     event.preventDefault();
-    if (!addReadyUrl) return;
-    const queuedUrl = addReadyUrl;
+    const queuedUrl = addUrlIn(input.value);
+    if (!queuedUrl) return;
+    addPreviewToken += 1;
+    addPreviewController?.abort();
     submit.disabled = true;
     submit.textContent = "Adding";
     status.className = "status";
@@ -335,11 +350,12 @@ function renderAddArticleScript(): string {
       if (payload.status === "queued" || payload.status === "processing") addStartPoll();
       if (payload.status === "converted" && typeof loadLibrary === "function") loadLibrary().catch(() => {});
       input.value = "";
-      addReadyUrl = "";
+      addPreviewFor = "";
+      submit.disabled = true;
     } catch (error) {
       status.className = "status error";
       status.textContent = error.message;
-      submit.disabled = false;
+      submit.disabled = !addUrlIn(input.value);
     } finally {
       submit.textContent = "Add to queue";
     }
@@ -357,7 +373,8 @@ function renderAddArticleScript(): string {
     if (!found) return;
     event.preventDefault();
     input.value = found;
-    addLoadPreview(found);
+    submit.disabled = false;
+    void addLoadPreview(found);
   });
   input.addEventListener("input", () => {
     clearTimeout(addPreviewTimer);
@@ -366,8 +383,12 @@ function renderAddArticleScript(): string {
       addClearPreview();
       return;
     }
-    if (found === addReadyUrl) return;
-    addPreviewTimer = setTimeout(() => { addLoadPreview(found); }, 320);
+    submit.disabled = false;
+    if (found === addPreviewFor) return;
+    addPreviewTimer = setTimeout(() => {
+      if (addUrlIn(input.value) !== found) return;
+      void addLoadPreview(found);
+    }, 320);
   });
   form.addEventListener("submit", addEnqueue);
   document.getElementById("add-open")?.addEventListener("click", addOpen);
