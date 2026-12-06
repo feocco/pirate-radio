@@ -266,6 +266,40 @@ const pirateRadioOpenApi = {
         },
       },
     },
+    "/progress": {
+      get: {
+        tags: ["library"],
+        summary: "List saved playback progress for the signed-in user",
+        responses: {
+          "200": {
+            description: "Playback rows keyed by article slug. A slug with no row has never been started.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["items"],
+                  properties: {
+                    items: {
+                      type: "object",
+                      additionalProperties: {
+                        type: "object",
+                        required: ["positionSeconds", "updatedAt"],
+                        properties: {
+                          positionSeconds: { type: "number" },
+                          durationSeconds: { type: "number" },
+                          updatedAt: { type: "string", format: "date-time" },
+                          completedAt: { type: "string", format: "date-time" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     "/progress/{slug}": {
       get: {
         tags: ["library"],
@@ -725,6 +759,7 @@ const endpointDocs: EndpointDoc[] = [
   { method: "GET", path: "/library.json", description: "Library manifest consumed by the reader UI." },
   { method: "GET", path: "/article/{slug}", description: "Dedicated article page with audio and story text." },
   { method: "POST", path: "/admin/articles/{slug}/delete", description: "Admin-only recoverable article deletion." },
+  { method: "GET", path: "/progress", description: "List saved playback rows for the signed-in user. A missing slug has never been started." },
   { method: "GET", path: "/progress/{slug}", description: "Read saved playback position for one article." },
   { method: "PUT", path: "/progress/{slug}", description: "Persist playback position for one article." },
   { method: "GET", path: "/queue", description: "Redirects to the library. The bottom sheet on that page adds an article." },
