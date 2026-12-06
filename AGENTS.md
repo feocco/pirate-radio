@@ -124,6 +124,9 @@ replace `npm test` or `npm run qa`.
 - `scripts/dev/local-oidc.mjs`, `scripts/dev/seed.mjs`, and
   `tests/qa/network-stub.mjs` exit unless `PIRATE_RADIO_DEV_STACK=1` and
   `NODE_ENV` is not `production`.
+- Outbound `fetch` passes `AbortSignal.timeout`. `tests/outbound-fetch.test.ts`
+  rejects a call that omits it. Page scripts in `src/reader.ts`,
+  `src/addArticle.ts`, and `src/mediaPlayer.ts` only fetch same-origin paths.
 - Keep the CLI names in `src/cli.ts`. Article deletion stays on `/admin` and
   archives files under the library `trash/` directory before it rewrites
   `index.json`.

@@ -2,6 +2,8 @@ import { pathToFileURL } from "node:url";
 
 export const REQUIRED_CI_JOBS = ["test", "qa", "image"];
 
+const GITHUB_API_TIMEOUT_MS = 15_000;
+
 export function decidePublish(input) {
   if (input.eventName === "workflow_run") {
     if (input.triggerEvent !== "push" || input.headBranch !== "main") {
@@ -31,6 +33,7 @@ async function github(token, path) {
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "pirate-radio-publish-gate",
     },
+    signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`GitHub ${path} returned ${response.status}`);
