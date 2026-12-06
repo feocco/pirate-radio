@@ -9,6 +9,7 @@ const PROCESSING_TIMEOUT_MS = 60_000;
 interface SubmissionRow {
   slug?: string;
   status: string;
+  type?: string;
   sourceUrl?: string;
   error?: string;
 }
@@ -29,12 +30,30 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto(`${stack.baseUrl}/auth/login?returnTo=/queue`);
-  await expect(page).toHaveURL(`${stack.baseUrl}/queue`);
+  await page.goto(`${stack.baseUrl}/auth/login?returnTo=/`);
+  await expect(page).toHaveURL(`${stack.baseUrl}/`);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
 
-  await page.fill("#article-url", articleUrl);
-  await page.click("#queue-url");
-  await expect(page.locator("#url-status")).toHaveText(/^Queued\./);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#add-open")).toBeInViewport();
+  await page.click("#add-open");
+  await expect(page.locator("#add-dialog")).toBeVisible();
+  await expect(page.locator("#add-url")).toHaveValue("");
+  await expect(page.locator("#add-clipboard")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#add-dialog")).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("#add-dialog.add-sheet")).toBeVisible();
+  await expect(page.locator("#add-url")).toBeFocused();
+  await expect(page.locator("#add-url")).toHaveValue("");
+  await page.evaluate(async (url) => navigator.clipboard.writeText(url), articleUrl);
+  await page.click("#add-clipboard");
+  await expect(page.locator("#add-preview-title")).toHaveText(TITLE, { timeout: 15_000 });
+  await expect(page.locator("#add-preview")).not.toContainText(FIRST_PARAGRAPH);
+  await page.click("#add-submit");
+  await expect(page.locator("#add-status")).toHaveText(/^Queued\./);
 
   let submission: SubmissionRow | undefined;
   await expect
@@ -135,4 +154,15 @@ test("bots authenticate only with an OIDC browser-session cookie, never a bearer
     await bot.dispose();
   }
   console.log("[qa] PASS bot-auth: bearer/x-api-key/PIRATE_RADIO_SERVICE_TOKEN rejected (401); session cookie accepted; writes need Origin (403 without); logout revokes");
+});
+
+test("the old queue URL redirects to the library", async ({ page }) => {
+  await page.goto(`${stack.baseUrl}/auth/login?returnTo=/queue`);
+  await expect(page).toHaveURL(`${stack.baseUrl}/`);
+  await expect(page.locator("#add-open")).toBeVisible();
+  await expect(page.locator("#article-url")).toHaveCount(0);
+
+  await page.goto(`${stack.baseUrl}/backlog`);
+  await expect(page).toHaveURL(`${stack.baseUrl}/`);
+  await expect(page.locator("#add-open")).toBeVisible();
 });

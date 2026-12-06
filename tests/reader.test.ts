@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
   renderAdminHtml,
   renderArticleHtml,
-  renderBacklogHtml,
   renderReaderHtml,
 } from "../src/reader.js";
 import {
@@ -131,7 +130,9 @@ describe("reader page", () => {
     expect(html).not.toContain('<section class="hero wrap">');
     expect(html).not.toContain("Audio dispatches");
     expect(html).not.toContain("A private audio reader for dispatches from across the web");
-    expect(html).toContain('href="/queue"');
+    expect(html).toContain('class="button add-fab"');
+    expect(html).toContain("add-sheet");
+    expect(html).not.toContain('href="/queue"');
     expect(html).toContain('href="/admin"');
     expect(html).toContain('<a class="brandlink active" href="/" aria-label="Pirate Radio home">');
     expect(html).not.toContain('href="/">Pirate Wires</a>');
@@ -233,30 +234,17 @@ describe("reader page", () => {
     expect(html).not.toContain('location.href = "/auth/login"');
   });
 
-  test("renders a queue page with search, pagination, and convert controls", () => {
-    const html = renderBacklogHtml();
+  test("renders the add sheet on the library and no queue nav link", () => {
+    const html = renderReaderHtml();
 
-    expect(html).toContain("/queue.json");
-    expect(html).toContain("/queue/convert/");
+    expect(html).toContain('id="add-dialog"');
+    expect(html).toContain("add-sheet");
+    expect(html).toContain("Paste link from clipboard?");
     expect(html).toContain("/queue/convert-url");
-    expect(html).toContain("/queue/convert-text");
-    expect(html).toContain("Paste an article URL (Pirate Wires, Substack, X, or any https article).");
-    expect(html).toContain("Optional first sentence");
-    expect(html).toContain("Optional last sentence");
-    expect(html).toContain("CURSOR_API_KEY");
-    expect(html).toContain("Custom text title");
-    expect(html).toContain("Paste text to convert");
-    expect(html).toContain("queueText");
-    expect(html).toContain("queueUrl");
-    expect(html).toContain("queue-list");
-    expect(html).toContain("queue-row");
-    expect(html).toContain("All recent");
-    expect(html).toContain("Search");
-    expect(html).toContain("Convert");
-    expect(html).toContain("pageSize = 10");
-    expect(html).not.toContain('placeholder.textContent = "PW"');
-    expect(html).toContain('<a class="navlink active" href="/queue" aria-current="page">Queue</a>');
-    expect(html).toContain('<a class="brandlink" href="/" aria-label="Pirate Radio home">');
+    expect(html).not.toContain("add-palette");
+    expect(html).not.toContain('class="add-bar"');
+    expect(html).not.toContain(">Queue</a>");
+    expect(html).toContain('<a class="brandlink active" href="/" aria-label="Pirate Radio home">');
   });
 
   test("renders source names when article metadata includes them", () => {

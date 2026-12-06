@@ -53,8 +53,8 @@ when known and omits the byline otherwise. Existing/automated items have no
 human submission attribution.
 
 `GET /submissions.json` returns global recent feed, URL, and custom-text
-submissions with status and a preserved username snapshot. The queue page uses
-this endpoint directly.
+submissions with status and a preserved username snapshot. The add sheet polls
+this endpoint after a link is queued.
 
 `POST /queue/convert-url` accepts Pirate Wires and Substack `/p/...` URLs plus
 X `/<username>/status/<id>` URLs that contain an X Article. Ordinary X posts are

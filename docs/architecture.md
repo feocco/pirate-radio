@@ -87,17 +87,17 @@ login-required notification that opens the Tailnet-only reauth browser.
   Shikwasa's own 640px layout and resize marquee can shrink on a phone.
 - `src/progress.ts`: legacy JSON reader used only for cutover and rollback.
 - `src/reader.ts`: library and article-page renderer with server-backed
-  playback-position sync, plus the RSS queue page.
+  playback-position sync. The library page includes the add-article sheet.
 
 ## Queue
 
-The `/queue` list uses the current configured RSS feeds. `/queue.json` marks
-articles as converted by comparing feed slugs/source URLs with the library
-manifest, and marks in-flight conversions from service memory. Posting to
+`GET /queue` and `GET /backlog` redirect to `/`. `/queue.json` marks articles as
+converted by comparing feed slugs/source URLs with the library manifest, and
+marks in-flight conversions from service memory. Posting to
 `/queue/convert/<slug>` records the feed article in pending state and starts the
 existing `accept` workflow in the background.
 
-The queue page also accepts pasted Pirate Wires, Hyperdimensional, and Substack
+The library sheet accepts pasted Pirate Wires, Hyperdimensional, and Substack
 `/p/...` article URLs plus X `/<username>/status/<id>` Article URLs and other
 `https` article URLs. `POST /queue/convert-url` validates known article URL
 patterns, records a minimal pending article, and starts the same background
@@ -113,7 +113,7 @@ session.
 Completion/failure still comes through the normal phone notifications.
 `/backlog` routes remain compatibility aliases.
 
-The same page accepts custom title/text entries. `POST /queue/convert-text`
+`POST /queue/convert-text` accepts custom title/text entries.
 validates the title/body, writes a generated story JSON/text file, synthesizes
 audio, appends the item to the library manifest, and sends the normal ready or
 failure notification. Custom text does not require Pirate Wires login.

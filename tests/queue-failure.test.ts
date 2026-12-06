@@ -136,16 +136,16 @@ describe("failed URL conversion on the queue", () => {
       expect(notifications.join("\n")).toContain("Cursor usage limit reached");
       expect(notifications.join("\n")).not.toContain(SECRET_IN_CURSOR_ERROR);
 
-      const page = await fetch(`${baseUrl}/queue`);
-      const html = await page.text();
-      const submissionsStart = html.indexOf('id="submissions"');
-      const submissions = html.slice(submissionsStart, html.indexOf("</main>", submissionsStart));
-      expect(submissions).toContain("Failed");
-      expect(submissions).toContain("Cursor usage limit reached");
-      expect(submissions).not.toContain(SECRET_IN_CURSOR_ERROR);
-      expect(submissions).not.toContain(">queued<");
-      expect(submissions).not.toMatch(/status[^<]{0,40}queued/i);
-      expect(html).toContain("Failed.");
+      const listed = await fetch(`${baseUrl}/submissions.json`);
+      const listedBody = (await listed.json()) as { items: Array<{ sourceUrl?: string; statusText?: string }> };
+      const statusText = listedBody.items.find((item) => item.sourceUrl === SOURCE_URL)?.statusText ?? "";
+      expect(statusText).toContain("Failed");
+      expect(statusText).toContain("Cursor usage limit reached");
+      expect(statusText).not.toContain(SECRET_IN_CURSOR_ERROR);
+      expect(statusText).not.toMatch(/queued/i);
+      const page = await fetch(`${baseUrl}/queue`, { redirect: "manual" });
+      expect(page.status).toBe(302);
+      expect(page.headers.get("location")).toBe("/");
     } finally {
       intervalSpy.mockRestore();
       await rm(dir, { recursive: true, force: true });

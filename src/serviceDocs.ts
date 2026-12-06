@@ -375,11 +375,13 @@ const pirateRadioOpenApi = {
     "/queue": {
       get: {
         tags: ["queue"],
-        summary: "Queue browser page",
+        summary: "Former queue page",
         responses: {
-          "200": {
-            description: "HTML queue page for recent feed items.",
-            content: { "text/html": { schema: { type: "string" } } },
+          "302": {
+            description: "Redirects to the library. Add an article from the sheet on that page.",
+            headers: {
+              location: { schema: { type: "string", const: "/" } },
+            },
           },
         },
       },
@@ -725,7 +727,7 @@ const endpointDocs: EndpointDoc[] = [
   { method: "POST", path: "/admin/articles/{slug}/delete", description: "Admin-only recoverable article deletion." },
   { method: "GET", path: "/progress/{slug}", description: "Read saved playback position for one article." },
   { method: "PUT", path: "/progress/{slug}", description: "Persist playback position for one article." },
-  { method: "GET", path: "/queue", description: "Queue browser for recent RSS articles." },
+  { method: "GET", path: "/queue", description: "Redirects to the library. The bottom sheet on that page adds an article." },
   { method: "GET", path: "/queue.json", description: "Recent RSS items annotated with conversion status." },
   { method: "POST", path: "/queue/convert/{slug}", description: "Queue conversion for a feed-backed queue article." },
   { method: "POST", path: "/queue/convert-url", description: "Queue conversion for a pasted article URL." },

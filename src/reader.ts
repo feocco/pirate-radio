@@ -1,3 +1,4 @@
+import { addArticleParts } from "./addArticle.js";
 import type { LibraryItem } from "./library.js";
 import type { ApplicationUser, Submission } from "./identity.js";
 import {
@@ -226,6 +227,7 @@ const sharedCss = `
 `;
 
 export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: string): string {
+  const add = addArticleParts();
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -233,7 +235,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pirate Radio</title>
   ${renderMediaPlayerAssets()}
-  <style>${sharedCss}</style>
+  <style>${sharedCss}${add.css}</style>
 </head>
 <body>
   ${renderChrome("library", user, identitySettingsUrl)}
@@ -247,6 +249,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       <option value="title-asc">Title</option>
     </select>
   </section>
+  ${add.activity}
   <main id="library" class="library wrap">Loading...</main>
   <script>
     const root = document.getElementById("library");
@@ -396,6 +399,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       root.textContent = error.message;
     });
   </script>
+  ${add.tail}
 </body>
 </html>`;
 }
@@ -417,316 +421,6 @@ function submissionStatusLabel(status: Submission["status"] | string): string {
     default:
       return "Queued";
   }
-}
-
-function renderSubmissionList(submissions: Submission[]): string {
-  if (submissions.length === 0) return "No submissions yet.";
-  return submissions.map((item) => {
-    const heading = item.title || item.slug || item.sourceUrl || "Submission";
-    const byline = item.submittedByUsername ? `by ${item.submittedByUsername}` : "Added automatically";
-    const meta = [item.type, submissionQueueText(item), byline, item.createdAt].join(" - ");
-    return `<section class="queue-row"><div><h2>${escapeHtml(heading)}</h2><div class="meta">${escapeHtml(meta)}</div></div></section>`;
-  }).join("");
-}
-
-export function renderBacklogHtml(
-  user?: ApplicationUser,
-  identitySettingsUrl?: string,
-  submissions: Submission[] = [],
-): string {
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Queue - Pirate Radio</title>
-  <style>${sharedCss}</style>
-</head>
-<body>
-  ${renderChrome("backlog", user, identitySettingsUrl)}
-  <section class="hero wrap">
-    <div class="kicker">Audio queue</div>
-    <h1>Queue</h1>
-    <p class="deck">Recent monitored articles, pasted URLs, and custom text that can be queued for audio generation. Unsupported https article URLs use a Cursor cloud extract when CURSOR_API_KEY is set.</p>
-  </section>
-  <form id="url-queue" class="url-queue wrap">
-    <input id="article-url" class="search" type="url" placeholder="Paste an article URL (Pirate Wires, Substack, X, or any https article)." aria-label="Paste article URL">
-    <button id="queue-url" class="button" type="submit">Convert URL</button>
-    <div class="anchors">
-      <input id="first-sentence" class="search" type="text" placeholder="Optional first sentence" aria-label="Optional first sentence">
-      <input id="last-sentence" class="search" type="text" placeholder="Optional last sentence" aria-label="Optional last sentence">
-    </div>
-    <div id="url-status" class="status" role="status"></div>
-  </form>
-  <form id="text-queue" class="text-queue wrap">
-    <input id="custom-title" class="search" type="text" maxlength="160" placeholder="Custom text title" aria-label="Custom text title">
-    <textarea id="custom-text" class="textarea" maxlength="60000" placeholder="Paste text to convert" aria-label="Paste text to convert"></textarea>
-    <button id="queue-text" class="button" type="submit">Convert Text</button>
-    <div id="text-status" class="status" role="status"></div>
-  </form>
-  <section class="toolbar wrap">
-    <input id="search" class="search" type="search" placeholder="Search title, author, source, or description" aria-label="Search queue">
-    <label class="toggle"><input id="show-all" type="checkbox"> All recent</label>
-    <div id="summary" class="queue-summary"></div>
-  </section>
-  <main id="queue" class="queue-list wrap">Loading...</main>
-  <nav class="pager wrap" aria-label="Queue pages">
-    <button id="prev" class="button" type="button">Previous</button>
-    <span id="page"></span>
-    <button id="next" class="button" type="button">Next</button>
-  </nav>
-  <section class="hero wrap">
-    <div class="kicker">Recent activity</div>
-    <h2>Submissions</h2>
-  </section>
-  <main id="submissions" class="queue-list wrap">${renderSubmissionList(submissions)}</main>
-  <script>
-    const pageSize = 10;
-    const root = document.getElementById("queue");
-    const search = document.getElementById("search");
-    const showAll = document.getElementById("show-all");
-    const summary = document.getElementById("summary");
-    const prev = document.getElementById("prev");
-    const next = document.getElementById("next");
-    const pageLabel = document.getElementById("page");
-    const urlForm = document.getElementById("url-queue");
-    const articleUrl = document.getElementById("article-url");
-    const firstSentence = document.getElementById("first-sentence");
-    const lastSentence = document.getElementById("last-sentence");
-    const queueUrlButton = document.getElementById("queue-url");
-    const urlStatus = document.getElementById("url-status");
-    const textForm = document.getElementById("text-queue");
-    const customTitle = document.getElementById("custom-title");
-    const customText = document.getElementById("custom-text");
-    const queueTextButton = document.getElementById("queue-text");
-    const textStatus = document.getElementById("text-status");
-    const submissionsRoot = document.getElementById("submissions");
-    let items = [];
-    let pageIndex = 0;
-    let pollTimer;
-    let submissionTimer;
-    let watchedUrlSlug = "";
-
-    function normalize(value) {
-      return String(value || "").toLowerCase();
-    }
-
-    function filteredItems() {
-      const query = normalize(search.value);
-      return items
-        .filter((item) => showAll.checked || !item.converted)
-        .filter((item) => !query || [item.title, item.author, item.sourceName, item.description].some((value) => normalize(value).includes(query)));
-    }
-
-    function render() {
-      const visible = filteredItems();
-      const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
-      pageIndex = Math.min(pageIndex, totalPages - 1);
-      const pageItems = visible.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize);
-      root.textContent = "";
-      summary.textContent = visible.length + " article" + (visible.length === 1 ? "" : "s");
-      pageLabel.textContent = "Page " + (pageIndex + 1) + " of " + totalPages;
-      prev.disabled = pageIndex === 0;
-      next.disabled = pageIndex >= totalPages - 1;
-      if (pageItems.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "empty";
-        empty.textContent = showAll.checked ? "No recent articles found." : "No unconverted recent articles.";
-        root.append(empty);
-        return;
-      }
-      for (const item of pageItems) {
-        const section = document.createElement("section");
-        section.className = "queue-row";
-        const content = document.createElement("div");
-        const heading = document.createElement("h2");
-        heading.textContent = item.title;
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = [item.sourceName, item.publishedAt, item.author].filter(Boolean).join(" - ");
-        const description = document.createElement("p");
-        description.className = "tagline";
-        description.textContent = item.description || "";
-        const actions = document.createElement("div");
-        actions.className = "actions";
-        const source = document.createElement("a");
-        source.className = "readlink secondary";
-        source.href = item.url;
-        source.textContent = "Source";
-        if (item.converted) {
-          const badge = document.createElement("span");
-          badge.className = "badge";
-          badge.textContent = "Converted";
-          actions.append(badge);
-        } else {
-          const button = document.createElement("button");
-          button.className = "button";
-          button.type = "button";
-          button.textContent = item.processing ? "Processing" : "Convert";
-          button.disabled = item.processing;
-          button.addEventListener("click", () => convertItem(item.slug, button));
-          actions.append(button);
-        }
-        actions.append(source);
-        content.append(heading, meta);
-        if (item.description) content.append(description);
-        section.append(content, actions);
-        root.append(section);
-      }
-    }
-
-    async function loadBacklog() {
-      const response = await fetch("/queue.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load queue");
-      const payload = await response.json();
-      items = Array.isArray(payload.items) ? payload.items : [];
-      render();
-      schedulePolling();
-    }
-
-    async function loadSubmissions() {
-      const response = await fetch("/submissions.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load submissions");
-      const payload = await response.json();
-      const list = Array.isArray(payload.items) ? payload.items : [];
-      submissionsRoot.textContent = "";
-      for (const item of list) {
-        const row = document.createElement("section");
-        row.className = "queue-row";
-        const label = document.createElement("div");
-        const heading = document.createElement("h2");
-        heading.textContent = item.title || item.slug || item.sourceUrl || "Submission";
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = [item.type, item.statusText || item.status, item.submittedByUsername ? "by " + item.submittedByUsername : "Added automatically", item.createdAt].join(" - ");
-        label.append(heading, meta);
-        row.append(label);
-        submissionsRoot.append(row);
-      }
-      if (!submissionsRoot.children.length) submissionsRoot.textContent = "No submissions yet.";
-      if (watchedUrlSlug) {
-        const watched = list.find((item) => item.slug === watchedUrlSlug && item.type === "url");
-        if (watched && watched.status === "failed") {
-          urlStatus.className = "status error";
-          urlStatus.textContent = watched.statusText || "Failed";
-        }
-      }
-      scheduleSubmissionPolling(list);
-    }
-
-    function scheduleSubmissionPolling(list) {
-      clearInterval(submissionTimer);
-      if (list.some((item) => item.status === "queued" || item.status === "processing")) {
-        submissionTimer = setInterval(() => {
-          loadSubmissions().catch((error) => { submissionsRoot.textContent = error.message; });
-        }, 2000);
-      }
-    }
-
-    async function convertItem(slug, button) {
-      button.disabled = true;
-      button.textContent = "Processing";
-      const response = await fetch("/queue/convert/" + encodeURIComponent(slug), { method: "POST" });
-      if (!response.ok) {
-        button.disabled = false;
-        button.textContent = "Convert";
-        throw new Error("Could not queue article");
-      }
-      const item = items.find((candidate) => candidate.slug === slug);
-      if (item) item.processing = true;
-      render();
-      schedulePolling();
-    }
-
-    async function queueUrl(event) {
-      event.preventDefault();
-      urlStatus.className = "status";
-      urlStatus.textContent = "";
-      queueUrlButton.disabled = true;
-      queueUrlButton.textContent = "Queueing";
-      try {
-        const response = await fetch("/queue/convert-url", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            url: articleUrl.value,
-            firstSentence: firstSentence.value,
-            lastSentence: lastSentence.value,
-          }),
-        });
-        const payload = await response.json();
-        if (!response.ok || !payload.ok) {
-          throw new Error(payload.error || "Could not queue URL.");
-        }
-        if (payload.status === "converted") {
-          urlStatus.textContent = "Already converted. Check the main reader.";
-        } else if (payload.status === "processing") {
-          urlStatus.textContent = "Already processing. You will get a notification when it is ready.";
-        } else {
-          urlStatus.textContent = "Queued. You will get a notification when audio is ready.";
-        }
-        watchedUrlSlug = payload.status === "queued" || payload.status === "processing" ? (payload.slug || "") : "";
-        loadSubmissions().catch((error) => { submissionsRoot.textContent = error.message; });
-        articleUrl.value = "";
-        firstSentence.value = "";
-        lastSentence.value = "";
-      } catch (error) {
-        urlStatus.className = "status error";
-        urlStatus.textContent = error.message;
-      } finally {
-        queueUrlButton.disabled = false;
-        queueUrlButton.textContent = "Convert URL";
-      }
-    }
-
-    async function queueText(event) {
-      event.preventDefault();
-      textStatus.className = "status";
-      textStatus.textContent = "";
-      queueTextButton.disabled = true;
-      queueTextButton.textContent = "Queueing";
-      try {
-        const response = await fetch("/queue/convert-text", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ title: customTitle.value, text: customText.value }),
-        });
-        const payload = await response.json();
-        if (!response.ok || !payload.ok) {
-          throw new Error(payload.error || "Could not queue custom text.");
-        }
-        textStatus.textContent = "Queued. You will get a notification when audio is ready.";
-        customTitle.value = "";
-        customText.value = "";
-      } catch (error) {
-        textStatus.className = "status error";
-        textStatus.textContent = error.message;
-      } finally {
-        queueTextButton.disabled = false;
-        queueTextButton.textContent = "Convert Text";
-      }
-    }
-
-    function schedulePolling() {
-      clearInterval(pollTimer);
-      if (items.some((item) => item.processing)) {
-        pollTimer = setInterval(loadBacklog, 10000);
-      }
-    }
-
-    search.addEventListener("input", () => { pageIndex = 0; render(); });
-    showAll.addEventListener("change", () => { pageIndex = 0; render(); });
-    prev.addEventListener("click", () => { pageIndex -= 1; render(); });
-    next.addEventListener("click", () => { pageIndex += 1; render(); });
-    urlForm.addEventListener("submit", queueUrl);
-    textForm.addEventListener("submit", queueText);
-    loadBacklog().catch((error) => {
-      root.textContent = error.message;
-    });
-    loadSubmissions().catch((error) => { submissionsRoot.textContent = error.message; });
-  </script>
-</body>
-</html>`;
 }
 
 export function renderArticleHtml(
@@ -870,14 +564,13 @@ export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: st
 </html>`;
 }
 
-type ActivePage = "library" | "backlog" | "admin";
+type ActivePage = "library" | "admin";
 
 function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySettingsUrl?: string): string {
   const brandClass = activePage === "library" ? "brandlink active" : "brandlink";
-  const items = [
-    { page: "backlog", href: "/queue", label: "Queue" },
-    ...(!user || user.groups.includes("pirate-radio-admins") ? [{ page: "admin" as const, href: "/admin", label: "Admin" }] : []),
-  ] as const;
+  const items = !user || user.groups.includes("pirate-radio-admins")
+    ? [{ page: "admin" as const, href: "/admin", label: "Admin" }]
+    : [];
   const account = user ? `<details class="account-menu" id="account-menu">
     <summary aria-label="Account menu for ${escapeAttribute(user.username)}"><span class="account-avatar" aria-hidden="true">${escapeHtml(user.username.slice(0, 1).toUpperCase())}</span><span>${escapeHtml(user.username)}</span><span class="account-chevron" aria-hidden="true"></span></summary>
     <div class="account-popover" role="menu">
@@ -891,19 +584,18 @@ function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySe
       if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
     });
   </script>` : "";
+  const links = items
+    .map((item) =>
+      item.page === activePage
+        ? `<a class="navlink active" href="${item.href}" aria-current="page">${item.label}</a>`
+        : `<a class="navlink" href="${item.href}">${item.label}</a>`,
+    )
+    .join("");
+  const nav = links ? `<nav class="topbar" aria-label="Primary"><div class="topbar-inner wrap">${links}</div></nav>` : "";
   return `<header class="masthead">
     <div class="masthead-inner wrap"><a class="${brandClass}" href="/" aria-label="Pirate Radio home"><span class="mark">PR</span><span class="wordmark">Pirate Radio</span></a>${account}</div>
   </header>
-  <nav class="topbar" aria-label="Primary">
-    <div class="topbar-inner wrap">${items
-      .map(
-        (item) =>
-          item.page === activePage
-            ? `<a class="navlink active" href="${item.href}" aria-current="page">${item.label}</a>`
-            : `<a class="navlink" href="${item.href}">${item.label}</a>`,
-      )
-      .join("")}</div>
-  </nav>${accountScript}`;
+  ${nav}${accountScript}`;
 }
 
 function renderBlock(block: StoryContentBlock): string {

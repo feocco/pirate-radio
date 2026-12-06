@@ -24,7 +24,7 @@ Follow this order. A later step does not count as proof of an earlier step you s
 | 3. Health | `npm run verify:drive -- health` | `<evidenceDir>/health.json` is `{"ok":true}` and an anonymous `GET /library.json` is 401 `authentication_required`. |
 | 4. Sign in and library | `npm run verify:drive -- auth` | `<evidenceDir>/library.png` shows the three seeded titles and `<evidenceDir>/auth-me.json` has `demo.reader`. |
 | 5. Article | `npm run verify:drive -- article` | `<evidenceDir>/article.png` shows the generalist title, the opening sentence, and a player duration that is not `00:00`. |
-| 6. Queue page | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the paste form and `Inside Micron's Attempts` with `Convert` still unclicked. `<evidenceDir>/queue.json` and `<evidenceDir>/submissions.json` match that page. |
+| 6. Add sheet | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the add sheet with an empty field. `GET /queue` has landed on `/`. `<evidenceDir>/queue.json` still lists `Inside Micron's Attempts` with `converted` false. |
 | 7. Queue conversion | `npm run qa` | Playwright reports the Harbor Lights fixture title, body, and player. Screenshot is `output/qa/test-results/**/reader-article.png`. |
 | 8. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all six gates on the committed fixture. |
 | 9. Cleanup | `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` | Those two pids are gone, the database named in the state file is dropped, the scratch directory is gone, and the evidence directory is still there. |
@@ -70,9 +70,9 @@ Drive the seeded stack with `npm run verify:drive -- <step>`. The step is health
 
 Sign in by opening `/` and choosing `Sign in`, or by opening `/auth/login?returnTo=/`. The dev issuer redirects back. The session cookie is `pirate_radio_session`. It is `Secure`, `HttpOnly`, and host-only. Use the `localhost` origin in the state file. Do not switch to `127.0.0.1`.
 
-After sign-in, the pages and JSON routes to exercise are `/`, `/auth/me`, `/library.json`, `/article/return-of-the-generalist-engineer`, `/progress/return-of-the-generalist-engineer`, `/audio/return-of-the-generalist-engineer.mp3`, `/queue`, `/queue.json`, and `/submissions.json`. Details, commands, and proof are in the feature files.
+After sign-in, the pages and JSON routes to exercise are `/`, `/auth/me`, `/library.json`, `/article/return-of-the-generalist-engineer`, `/progress/return-of-the-generalist-engineer`, `/audio/return-of-the-generalist-engineer.mp3`, `/queue` (redirects to `/`), `/queue.json`, and `/submissions.json`. Details, commands, and proof are in the feature files.
 
-Queue conversion is not the scratch stack. `npm run qa` builds, starts its own `serve` on free ports, signs in as `qa.reader`, submits `tests/fixtures/qa-article.html` through `#article-url`, and checks the article page. It uses `pirate_radio_qa` and `tests/qa/network-stub.mjs`. It does not call real xAI. Leave the scratch stack up or down. QA does not use it.
+Queue conversion is not the scratch stack. `npm run qa` builds, starts its own `serve` on free ports, signs in as `qa.reader`, submits `tests/fixtures/qa-article.html` from the library sheet, and checks the article page. It uses `pirate_radio_qa` and `tests/qa/network-stub.mjs`. It does not call real xAI. Leave the scratch stack up or down. QA does not use it.
 
 Parser criteria do not need a server:
 
@@ -82,7 +82,7 @@ npm test -- tests/first-things-criteria.test.ts
 
 That test calls `evaluateCriteria` in `src/parsers/criteria.ts` on `src/parsers/domains/first-things/fixtures/b9db0273c49ba2f9b6c6d1f858cd6061f845cae117785053b95c3107947f29b1.html`. The gates are `title`, `first_words`, `last_words`, `phrases_ordered`, `no_script_or_raw_html`, and `has_thumbnail`.
 
-Do not click `Convert`, `Convert URL`, `Convert Text`, `Delete article`, or `Propose adapter PR` on the scratch stack. Those actions can call xAI, a public site, or the Cursor API, or archive a library item.
+Do not click `Add to queue`, `Delete article`, or `Propose adapter PR` on the scratch stack. Those actions can call xAI, a public site, or the Cursor API, or archive a library item.
 
 ## Evidence
 
@@ -92,7 +92,7 @@ Write proof under the `evidenceDir` in the state file. `drive.mjs` writes:
 - `sign-in.png` before login and `library.png` after it
 - `auth-me.json`, `library.json`, `progress.json`
 - `article.png` and `queue.png`
-- `queue.json` and `submissions.json` from the signed-in queue page
+- `queue.json` and `submissions.json` from the signed-in library, after `GET /queue` redirects home
 - `drive.log` records each check and ends with `ok <step>`, where `<step>` is `health`, `auth`, `article`, `queue`, or `all`. It has no cookie values.
 
 `npm run qa` writes `output/qa/test-results/**/reader-article.png`. `PIRATE_RADIO_QA_EVIDENCE=1 npm run qa` also writes a trace and a video. `tests/qa/redact-traces.ts` redacts cookies and OIDC codes. Still do not commit those files.
@@ -120,7 +120,7 @@ Run cleanup after a failed launch too. The launch command does that itself when 
 - `bash .cursor/skills/verify-pirate-radio/verify.sh launch` starts the scratch stack and writes the state file.
 - `bash .cursor/skills/verify-pirate-radio/verify.sh doctor` checks that stack without changing it.
 - `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` stops the recorded pids and removes scratch state.
-- `npm run verify:drive -- all` drives health, sign-in, the library, one article, and the queue page.
+- `npm run verify:drive -- all` drives health, sign-in, the library, one article, and the add sheet.
 - `npm run verify:drive -- health` drives one step. The same script accepts `auth`, `article`, or `queue`.
 - `npm run qa` is the queue conversion proof.
 - `npm test -- tests/first-things-criteria.test.ts` is the parser criteria proof.
