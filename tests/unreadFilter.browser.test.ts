@@ -103,8 +103,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("library unread filter",
 
   afterAll(async () => {
     await browser?.close();
-    await new Promise((resolve) => server?.close(resolve));
-    await rm(libraryDir, { recursive: true, force: true });
+    if (server) await new Promise((resolve) => server.close(resolve));
+    if (libraryDir) await rm(libraryDir, { recursive: true, force: true });
   });
 
   function seedProgress() {
