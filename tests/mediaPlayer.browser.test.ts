@@ -214,10 +214,11 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     expect(hits("GET", "/progress/"), "one progress read per card").toBe(4);
     expect(Math.min(...written().map(([, seconds]) => seconds)), "no pre-restore zero write").toBeGreaterThanOrEqual(42);
 
+    // Pause can still queue the 2.5s progress write. Let it land before counting teardown.
+    await page.waitForTimeout(QUIET_MS);
     const pausedWrites = written().length;
     await page.selectOption("#sort-order", "generated-desc");
-    await page.waitForTimeout(QUIET_MS);
-    expect(written().length, "teardown saves the played card once").toBe(pausedWrites + 1);
+    await expect.poll(() => written().length, { timeout: 5_000 }).toBe(pausedWrites + 1);
     expect(written().every(([path, seconds]) => path === "/progress/bravo" && seconds >= 42), "no teardown zero write").toBe(true);
     expect(store.progressRows.get(`${adminUser.id}:bravo`)!.positionSeconds).toBeGreaterThan(42);
     expect(store.progressRows.get(`${adminUser.id}:alpha`)!.positionSeconds).toBe(20);

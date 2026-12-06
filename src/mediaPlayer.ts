@@ -223,11 +223,16 @@ export function renderMediaPlayerClient(userId?: string): string {
         state = "restoring";
         const saved = readSavedProgress(track.slug);
         const serverPosition = finitePosition(await saved);
-        if (!userAdjusted && serverPosition !== undefined) player._initSeek = serverPosition;
         if (audio.readyState < 1) await next("loadedmetadata");
         const position = userAdjusted ? Number(player._initSeek) : (serverPosition ?? finitePosition(localStorage.getItem(keyFor(track.slug))));
         if (state !== "restoring") return;
-        if (applySavedProgress(audio, position)) await next("seeked");
+        const before = audio.currentTime;
+        if (applySavedProgress(audio, position)) {
+          if (audio.currentTime !== before) {
+            ignoreSeeked += 1;
+            await next("seeked");
+          }
+        }
         if (state === "restoring") state = audio.paused ? "ready" : "listening";
       }
       listen(audio, "play", () => {
