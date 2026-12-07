@@ -49,7 +49,7 @@ export interface XArticleUrl {
 }
 
 export const X_ARTICLE_LINK_NEEDS_POST =
-  "Paste the post URL (x.com/username/status/id). The X API loads an Article from the post id, not from /i/article/.";
+  "X article links aren't supported yet. Share the post that contains the article instead.";
 
 export interface ExtractXArticleOptions {
   bearerToken?: string;

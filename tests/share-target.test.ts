@@ -180,6 +180,26 @@ describe("share target route", () => {
     });
   });
 
+  test("an X article link says to share the post and keeps the link visible", async () => {
+    const article = "https://mobile.x.com/i/article/2076946210397552640?s=19";
+    const store = new MemoryStore();
+    const queued: string[] = [];
+    const baseUrl = await start(store, true, queued);
+    const response = await send(
+      `${baseUrl}/share-target?text=${encodeURIComponent(`Title ${article}`)}&url=`,
+      navigation,
+    );
+    expect(response.status).toBe(200);
+    expect(response.text).toContain(
+      'id="share-status" role="status">X article links aren\'t supported yet. Share the post that contains the article instead.</p>',
+    );
+    expect(response.text).toContain(`id="share-text">Title ${article}</p>`);
+    expect(response.text).not.toContain("Enter an X post URL");
+    expect(response.text).not.toContain("Enter a valid URL.");
+    expect(store.submissionRows).toHaveLength(0);
+    expect(queued).toEqual([]);
+  });
+
   test("a share with no link shows what arrived", async () => {
     const baseUrl = await start(new MemoryStore(), true);
     const response = await send(`${baseUrl}/share-target?title=Hello&text=no%20link%20here&url=`, navigation);
