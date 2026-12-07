@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { articleUrlInText } from "../src/addArticle.js";
+import { validateArticleUrl } from "../src/backlog.js";
 import type { PirateRadioConfig } from "../src/config.js";
 import { createInitialState } from "../src/state.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
@@ -127,6 +128,55 @@ describe("share target route", () => {
     expect(blocked.status).toBe(403);
     expect(await blocked.json()).toMatchObject({ error: "invalid_origin" });
     expect(store.submissionRows).toHaveLength(1);
+  });
+
+  test("a shared X link with tracking params queues the same URL as quick-add", async () => {
+    const shared = "https://x.com/illscience/status/2129966778709418122?a=mrqMBcI-0D1qHg4J2bQ&s=19";
+    const paste = `Title ${shared}`;
+    const pasted = articleUrlInText(paste);
+    expect(pasted).toBe(shared);
+    expect(articleUrlInText(shared)).toBe(shared);
+    const quickAdd = await validateArticleUrl(pasted);
+    const tracked = await validateArticleUrl(
+      "https://mobile.x.com/illscience/status/2129966778709418122?t=12&si=abc&s=19",
+    );
+    expect(quickAdd).toMatchObject({
+      ok: true,
+      url: "https://x.com/illscience/status/2129966778709418122",
+      slug: "2129966778709418122",
+    });
+    expect(tracked).toMatchObject({ ok: true, url: quickAdd.ok ? quickAdd.url : "" });
+
+    const store = new MemoryStore();
+    const queued: string[] = [];
+    const baseUrl = await start(store, true, queued);
+    const canonical = quickAdd.ok ? quickAdd.url : "";
+    const byUrl = await send(`${baseUrl}/share-target?url=${encodeURIComponent(shared)}`, navigation);
+    const byText = await send(`${baseUrl}/share-target?text=${encodeURIComponent(paste)}&url=`, navigation);
+    expect(byUrl.status).toBe(200);
+    expect(byText.status).toBe(200);
+    expect(byUrl.text).toContain(`id="share-url">${canonical}</p>`);
+    expect(byText.text).toContain(`id="share-url">${canonical}</p>`);
+    expect(byUrl.text).toContain('id="share-status" role="status">Queued.</p>');
+    expect(byText.text).toContain('id="share-status" role="status">Queued.</p>');
+    expect(store.submissionRows.map((item) => item.sourceUrl)).toEqual([canonical, canonical]);
+    expect(queued).toEqual(["2129966778709418122", "2129966778709418122"]);
+
+    const added = await fetch(`${baseUrl}/queue/convert-url`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://127.0.0.1:8123",
+      },
+      body: JSON.stringify({ url: pasted }),
+    });
+    expect(added.status).toBe(200);
+    expect(await added.json()).toMatchObject({ ok: true, slug: "2129966778709418122" });
+    expect(store.submissionRows[0]?.sourceUrl).toBe(pasted);
+    expect(await validateArticleUrl(store.submissionRows[0]?.sourceUrl ?? "")).toMatchObject({
+      ok: true,
+      url: canonical,
+    });
   });
 
   test("a share with no link shows what arrived", async () => {
