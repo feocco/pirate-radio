@@ -8,6 +8,7 @@ import {
   serializeMediaPlayerTrackForScript,
 } from "./mediaPlayer.js";
 import { ACCENT, ACCENT_DARK } from "./theme.js";
+import { renderWebAppHead } from "./webAppManifest.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
 const sharedCss = `
@@ -249,6 +250,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pirate Radio</title>
+  ${renderWebAppHead()}
   ${renderMediaPlayerAssets()}
   <style>${sharedCss}${add.css}</style>
 </head>
@@ -517,6 +519,7 @@ export function renderArticleHtml(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(story.title)} - Pirate Radio</title>
+  ${renderWebAppHead()}
   ${renderMediaPlayerAssets()}
   <style>${sharedCss}</style>
 </head>
@@ -567,6 +570,7 @@ export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: st
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin - Pirate Radio</title>
+  ${renderWebAppHead()}
   <style>${sharedCss}</style>
 </head>
 <body>

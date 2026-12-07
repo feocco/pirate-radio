@@ -146,6 +146,8 @@ describe("reader page", () => {
     expect(html).not.toContain('href="/queue"');
     expect(html).toContain('href="/admin"');
     expect(html).toContain('<a class="brandlink active" href="/" aria-label="Pirate Radio home">');
+    expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+    expect(html).not.toContain('rel="manifest" href="/manifest.webmanifest" crossorigin');
     expect(html).not.toContain('href="/">Pirate Wires</a>');
     expect(html).not.toContain("Culture");
   });
@@ -162,6 +164,7 @@ describe("reader page", () => {
     expect(articleHtml).toContain('"audioUrl":"/audio/test-story.mp3"');
     expect(articleHtml).toMatch(/mountMediaPlayer\(\s*document\.getElementById\("article-player"\),\s*\{[^\n]*\},\s*"article",\s*\)/);
     expect(libraryHtml).toContain('mediaPlayerTrack(item), "library")');
+    expect(articleHtml).toContain('<link rel="manifest" href="/manifest.webmanifest">');
   });
 
   test("escapes hostile title and source metadata before Shikwasa innerHTML assignment", () => {
@@ -307,6 +310,7 @@ describe("reader page", () => {
     expect(html).toContain("/admin/propose-adapter");
     expect(html).toContain("Propose adapter PR");
     expect(html).toContain('<a class="navlink active" href="/admin" aria-current="page">Admin</a>');
+    expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
     expect(html).not.toContain("Culture");
   });
 

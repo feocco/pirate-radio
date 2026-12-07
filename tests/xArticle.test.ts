@@ -21,6 +21,49 @@ describe("X Article extraction", () => {
     });
   });
 
+  test("does not look up /i/article links as posts", async () => {
+    const articleId = "2076946210397552640";
+    const shapes = [
+      `https://x.com/i/article/${articleId}`,
+      `https://x.com/i/article/${articleId}?s=19`,
+      `https://www.x.com/i/article/${articleId}?a=track`,
+      `https://mobile.x.com/i/article/${articleId}?si=abc&s=19`,
+      `https://twitter.com/i/article/${articleId}?t=12`,
+      `https://www.twitter.com/i/article/${articleId}`,
+      `https://mobile.twitter.com/i/article/${articleId}?s=19&t=1&si=abc`,
+    ];
+    for (const shape of shapes) {
+      expect(parseXPostUrl(new URL(shape))).toBeUndefined();
+    }
+
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(extractXArticleFromUrl(`https://x.com/i/article/${articleId}?s=19`, {
+      bearerToken: "test-bearer-token",
+      fetchImpl,
+    })).rejects.toThrow("Enter an X post URL with a /username/status/id path.");
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    fetchImpl.mockResolvedValue(new Response(JSON.stringify({
+      data: { article: { title: TITLE, plain_text: FIRST_SENTENCE } },
+    }), { status: 200 }));
+    await extractXArticleFromUrl(`${ARTICLE_URL}?s=20`, {
+      bearerToken: "test-bearer-token",
+      fetchImpl,
+    });
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/2/tweets/2076957440109625718");
+    expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain(articleId);
+  });
+
+  describe.skipIf(!process.env.X_API_BEARER_TOKEN)("live X API (requires X_API_BEARER_TOKEN)", () => {
+    test("reads the article on the status URL the live reader converted", async () => {
+      const story = await extractXArticleFromUrl(
+        "https://x.com/illscience/status/2129966778709418122?a=mrqMBcI-0D1qHg4J2bQ&s=19",
+      );
+      expect(story.sourceUrl).toBe("https://x.com/illscience/status/2129966778709418122");
+      expect(story.wordCount).toBeGreaterThan(0);
+    });
+  });
+
   test("maps the official API article payload into a Story", async () => {
     let requestedUrl = "";
     let requestedInit: RequestInit | undefined;

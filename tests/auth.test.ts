@@ -92,6 +92,15 @@ describe("OIDC application sessions", () => {
     expect(store.sessions.size).toBe(1);
   });
 
+  test("login keeps a share target query in returnTo", async () => {
+    const store = new MemoryStore();
+    const auth = new OidcAuthenticator(config, store, new TestProtocol());
+    await auth.initialize();
+    const share = "/share-target?text=Read+https://x.com/a/status/1&url=";
+    await auth.login(new URL(`https://pirate-radio.example.com/auth/login?returnTo=${encodeURIComponent(share)}`));
+    expect([...store.transactions.values()][0]?.returnTo).toBe(share);
+  });
+
   test("retries an in-flight callback instead of consuming the transaction twice", async () => {
     const store = new MemoryStore();
     const protocol = new TestProtocol();

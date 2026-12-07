@@ -2,6 +2,19 @@ import { validateArticleUrl } from "./backlog.js";
 import { publicFailureReason } from "./notifications.js";
 import type { Story } from "./types.js";
 
+export function articleUrlInText(value: string): string {
+  const match = String(value || "").match(/https?:\/\/[^\s<>"']+/i);
+  if (!match) return "";
+  try {
+    const url = new URL(match[0].replace(/[),.;]+$/, ""));
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (!url.hostname.includes(".")) return "";
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
 export interface ArticlePreview {
   ok: true;
   title: string;
@@ -151,18 +164,7 @@ function renderAddArticleScript(): string {
   let addPreviewTitle = "";
   let watchedUrl = "";
 
-  function addUrlIn(value) {
-    const match = String(value || "").match(/https?:\\/\\/[^\\s<>"']+/i);
-    if (!match) return "";
-    try {
-      const url = new URL(match[0].replace(/[),.;]+$/, ""));
-      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-      if (!url.hostname.includes(".")) return "";
-      return url.toString();
-    } catch {
-      return "";
-    }
-  }
+  const addUrlIn = ${articleUrlInText.toString()};
 
   function addSiteLabel(value) {
     try {
