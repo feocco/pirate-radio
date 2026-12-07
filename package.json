@@ -8,7 +8,7 @@
     "pirate-radio": "./dist/src/cli.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && mkdir -p dist/src/pwa && cp src/pwa/*.png dist/src/pwa/",
     "prebuild": "tsx scripts/parsers/generate-registry.ts",
     "cli": "tsx src/cli.ts",
     "dev": "bash scripts/dev/up.sh",

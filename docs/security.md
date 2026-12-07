@@ -30,10 +30,25 @@ friend path is a raw-TCP Tailscale Service forwarding 443 to Caddy so TLS SNI
 still selects the correct virtual host. Do not restore a node-wide direct app
 port mapping: that would bypass Caddy and the service-specific friend grant.
 
-All reader, article, media, range, image, alignment, manifest, queue, progress,
-submission, docs, admin, vendor player assets, and simulation routes use the
-native application session. Only health, login, and callback are
-unauthenticated. Forwarded user headers are ignored.
+All reader, article, media, range, image, alignment, library manifest, queue,
+progress, submission, docs, admin, vendor player assets, and simulation routes
+use the native application session. Health, login, and callback are
+unauthenticated. The web app manifest at `/manifest.webmanifest` and the icons
+at `/pwa/icon-192.png` and `/pwa/icon-512.png` are unauthenticated too. They
+hold the app name, colors, icon, start URL, and share target path, and no user
+or article data. Chrome requests the manifest without cookies unless the page
+sets `crossorigin="use-credentials"`, and the Android WebAPK icon hasher
+requests icons with credentials omitted. A session gate on those files makes
+install fall back to a home screen shortcut, which does not register a share
+target. The library manifest at `/library.json` stays behind the session.
+Forwarded user headers are ignored.
+
+GET `/share-target` queues a link only when the browser marks the navigation
+`Sec-Fetch-Site: none` or `same-origin`, with `Sec-Fetch-Mode: navigate` and
+`Sec-Fetch-Dest: document`. Any other GET shows the link and a button. The
+button POSTs JSON to `/queue/convert-url`, which still requires `Origin` to
+match `PIRATE_RADIO_PUBLIC_URL`. A request with no valid session redirects to
+`/auth/login` with `returnTo` set to the share URL, including its query string.
 
 Self-hosted Shikwasa assets are served only from the fixed authenticated paths
 `/vendor/shikwasa/shikwasa.iife.js` and `/vendor/shikwasa/style.css`. There is no
@@ -63,8 +78,10 @@ Pirate Radio Authentik provider uses an invalidation flow with a User Logout
 stage, so this also ends the active Authentik browser session instead of
 silently signing the user back in.
 
-Every state-changing route requires an `Origin` exactly matching
-`PIRATE_RADIO_PUBLIC_URL`. Authentik groups provide coarse member/admin access;
+Every state-changing POST, PUT, PATCH, and DELETE requires an `Origin`
+exactly matching `PIRATE_RADIO_PUBLIC_URL`. GET `/share-target` is not in that
+list. It writes only for a first-party browser navigation, as described above.
+Authentik groups provide coarse member/admin access;
 Postgres application-user ids provide row ownership. Member users cannot read
 or overwrite another user's playback position.
 
