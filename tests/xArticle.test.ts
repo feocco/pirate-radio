@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { extractXArticleFromUrl, parseXPostUrl } from "../src/xArticle.js";
+import { extractXArticleFromUrl, parseXArticleUrl, parseXPostUrl, X_ARTICLE_LINK_NEEDS_POST } from "../src/xArticle.js";
 import { expectTimeoutBudget } from "./support/timeouts.js";
 
 const ARTICLE_URL = "https://x.com/demishassabis/status/2076957440109625718";
@@ -18,6 +18,53 @@ describe("X Article extraction", () => {
     ).toEqual({
       canonicalUrl: ARTICLE_URL,
       postId: "2076957440109625718",
+    });
+  });
+
+  test("accepts /i/article links on X hosts and does not look them up as posts", async () => {
+    const articleId = "2076946210397552640";
+    const canonical = `https://x.com/i/article/${articleId}`;
+    const shapes = [
+      `https://x.com/i/article/${articleId}`,
+      `https://x.com/i/article/${articleId}?s=19`,
+      `https://www.x.com/i/article/${articleId}?a=track`,
+      `https://mobile.x.com/i/article/${articleId}?si=abc&s=19`,
+      `https://twitter.com/i/article/${articleId}?t=12`,
+      `https://www.twitter.com/i/article/${articleId}`,
+      `https://mobile.twitter.com/i/article/${articleId}?s=19&t=1&si=abc`,
+    ];
+    for (const shape of shapes) {
+      expect(parseXArticleUrl(new URL(shape))).toEqual({ canonicalUrl: canonical, articleId });
+      expect(parseXPostUrl(new URL(shape))).toBeUndefined();
+    }
+    expect(parseXArticleUrl(new URL("https://x.com/i/article/"))).toBeUndefined();
+    expect(parseXArticleUrl(new URL("https://example.com/i/article/2076946210397552640"))).toBeUndefined();
+
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(extractXArticleFromUrl(`${canonical}?s=19`, {
+      bearerToken: "test-bearer-token",
+      fetchImpl,
+    })).rejects.toThrow(X_ARTICLE_LINK_NEEDS_POST);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    fetchImpl.mockResolvedValue(new Response(JSON.stringify({
+      data: { article: { title: TITLE, plain_text: FIRST_SENTENCE } },
+    }), { status: 200 }));
+    await extractXArticleFromUrl(`${ARTICLE_URL}?s=20`, {
+      bearerToken: "test-bearer-token",
+      fetchImpl,
+    });
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/2/tweets/2076957440109625718");
+    expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain(articleId);
+  });
+
+  describe.skipIf(!process.env.X_API_BEARER_TOKEN)("live X API (requires X_API_BEARER_TOKEN)", () => {
+    test("reads the article on the status URL the live reader converted", async () => {
+      const story = await extractXArticleFromUrl(
+        "https://x.com/illscience/status/2129966778709418122?a=mrqMBcI-0D1qHg4J2bQ&s=19",
+      );
+      expect(story.sourceUrl).toBe("https://x.com/illscience/status/2129966778709418122");
+      expect(story.wordCount).toBeGreaterThan(0);
     });
   });
 

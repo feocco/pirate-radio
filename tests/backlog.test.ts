@@ -9,6 +9,7 @@ import {
 import type { PirateArticle } from "../src/feed.js";
 import type { LibraryManifest } from "../src/library.js";
 import { createInitialState } from "../src/state.js";
+import { X_ARTICLE_LINK_NEEDS_POST } from "../src/xArticle.js";
 import { expectTimeoutBudget } from "./support/timeouts.js";
 
 const articles: PirateArticle[] = [
@@ -246,6 +247,10 @@ describe("backlog", () => {
     await expect(validateArticleUrl("https://x.com/demishassabis")).resolves.toEqual({
       ok: false,
       error: "Enter an X post URL with a /username/status/id path.",
+    });
+    await expect(validateArticleUrl("https://mobile.twitter.com/i/article/2076946210397552640?s=19")).resolves.toEqual({
+      ok: false,
+      error: X_ARTICLE_LINK_NEEDS_POST,
     });
     await expect(validateArticleUrl("https://www.piratewires.com/about")).resolves.toEqual({
       ok: false,

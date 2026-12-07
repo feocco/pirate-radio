@@ -1,5 +1,5 @@
 import { cursorCreditExhausted, isCreditExhaustedError } from "./credits.js";
-import { isXHostname } from "./xArticle.js";
+import { isXHostname, parseXArticleUrl, X_ARTICLE_LINK_NEEDS_POST } from "./xArticle.js";
 import { sanitizeSlug, slugFromUrl } from "./slug.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
@@ -188,7 +188,9 @@ export function classifyUnsupportedHttpsArticleUrl(value: string): UnsupportedAr
   if (isXHostname(url.hostname)) {
     return {
       ok: false,
-      error: "Enter an X post URL with a /username/status/id path.",
+      error: parseXArticleUrl(url)
+        ? X_ARTICLE_LINK_NEEDS_POST
+        : "Enter an X post URL with a /username/status/id path.",
     };
   }
 

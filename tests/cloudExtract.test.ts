@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { extractStoryFromUrl } from "../src/browser.js";
+import { X_ARTICLE_LINK_NEEDS_POST } from "../src/xArticle.js";
 import {
   buildCloudExtractPrompt,
   classifyUnsupportedHttpsArticleUrl,
@@ -68,6 +69,10 @@ describe("cloud extract contract", () => {
     expect(classifyUnsupportedHttpsArticleUrl("https://x.com/demishassabis")).toEqual({
       ok: false,
       error: "Enter an X post URL with a /username/status/id path.",
+    });
+    expect(classifyUnsupportedHttpsArticleUrl("https://twitter.com/i/article/2076946210397552640?t=1")).toEqual({
+      ok: false,
+      error: X_ARTICLE_LINK_NEEDS_POST,
     });
     expect(classifyUnsupportedHttpsArticleUrl("not a url")).toEqual({
       ok: false,

@@ -9,6 +9,7 @@ import type { PirateRadioConfig } from "../src/config.js";
 import { createInitialState } from "../src/state.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
 import { shareIntake, shareNavigationCanWrite } from "../src/shareTarget.js";
+import { X_ARTICLE_LINK_NEEDS_POST } from "../src/xArticle.js";
 import { renderReaderHtml } from "../src/reader.js";
 import { webAppManifest } from "../src/webAppManifest.js";
 import { FakeAuthenticator, MemoryStore, memberUser } from "./support/fakes.js";
@@ -52,9 +53,9 @@ describe("shared text uses the quick-add URL extract", () => {
       kind: "reject",
       error: "Enter a valid URL.",
     });
-    await expect(shareIntake({ title: "", text: "https://x.com/i/article/1847291055839200000", url: "" }, navigation)).resolves.toMatchObject({
+    await expect(shareIntake({ title: "", text: "https://x.com/i/article/1847291055839200000?s=19", url: "" }, navigation)).resolves.toMatchObject({
       kind: "reject",
-      error: "Enter an X post URL with a /username/status/id path.",
+      error: X_ARTICLE_LINK_NEEDS_POST,
     });
   });
 });
