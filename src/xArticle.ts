@@ -43,14 +43,6 @@ export interface XPostUrl {
   postId: string;
 }
 
-export interface XArticleUrl {
-  canonicalUrl: string;
-  articleId: string;
-}
-
-export const X_ARTICLE_LINK_NEEDS_POST =
-  "X article links aren't supported yet. Share the post that contains the article instead.";
-
 export interface ExtractXArticleOptions {
   bearerToken?: string;
   fetchImpl?: typeof fetch;
@@ -73,29 +65,11 @@ export function parseXPostUrl(url: URL): XPostUrl | undefined {
   return { canonicalUrl: canonical.toString(), postId: parts[2] };
 }
 
-export function parseXArticleUrl(url: URL): XArticleUrl | undefined {
-  if (!isXHostname(url.hostname)) {
-    return undefined;
-  }
-  const parts = url.pathname.split("/").filter(Boolean);
-  if (parts.length < 3 || parts[0] !== "i" || parts[1] !== "article" || !/^\d{1,19}$/.test(parts[2] ?? "")) {
-    return undefined;
-  }
-  return {
-    canonicalUrl: `https://x.com/i/article/${parts[2]}`,
-    articleId: parts[2],
-  };
-}
-
 export async function extractXArticleFromUrl(
   sourceUrl: string,
   options: ExtractXArticleOptions = {},
 ): Promise<Story> {
-  const source = new URL(sourceUrl);
-  if (parseXArticleUrl(source)) {
-    throw new Error(X_ARTICLE_LINK_NEEDS_POST);
-  }
-  const parsedUrl = parseXPostUrl(source);
+  const parsedUrl = parseXPostUrl(new URL(sourceUrl));
   if (!parsedUrl) {
     throw new Error("Enter an X post URL with a /username/status/id path.");
   }

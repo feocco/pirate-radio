@@ -9,7 +9,7 @@ import { slugFromUrl } from "./slug.js";
 import type { ArticleSourceType, PirateArticle } from "./feed.js";
 import type { LibraryManifest } from "./library.js";
 import type { PirateRadioState } from "./state.js";
-import { isXHostname, parseXArticleUrl, parseXPostUrl, X_ARTICLE_LINK_NEEDS_POST } from "./xArticle.js";
+import { isXHostname, parseXPostUrl } from "./xArticle.js";
 
 export interface BacklogItem {
   slug: string;
@@ -194,21 +194,15 @@ export async function validateArticleUrl(
 
   if (isXHostname(url.hostname)) {
     const xPost = parseXPostUrl(url);
-    if (!xPost) {
+    if (xPost) {
       return {
-        ok: false,
-        error: parseXArticleUrl(url)
-          ? X_ARTICLE_LINK_NEEDS_POST
-          : "Enter an X post URL with a /username/status/id path.",
+        ok: true,
+        url: xPost.canonicalUrl,
+        slug: xPost.postId,
+        sourceType: "x",
+        sourceName: "X",
       };
     }
-    return {
-      ok: true,
-      url: xPost.canonicalUrl,
-      slug: xPost.postId,
-      sourceType: "x",
-      sourceName: "X",
-    };
   }
 
   const source = sourceForUrl(url);

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { extractXArticleFromUrl, parseXArticleUrl, parseXPostUrl, X_ARTICLE_LINK_NEEDS_POST } from "../src/xArticle.js";
+import { extractXArticleFromUrl, parseXPostUrl } from "../src/xArticle.js";
 import { expectTimeoutBudget } from "./support/timeouts.js";
 
 const ARTICLE_URL = "https://x.com/demishassabis/status/2076957440109625718";
@@ -21,9 +21,8 @@ describe("X Article extraction", () => {
     });
   });
 
-  test("accepts /i/article links on X hosts and does not look them up as posts", async () => {
+  test("does not look up /i/article links as posts", async () => {
     const articleId = "2076946210397552640";
-    const canonical = `https://x.com/i/article/${articleId}`;
     const shapes = [
       `https://x.com/i/article/${articleId}`,
       `https://x.com/i/article/${articleId}?s=19`,
@@ -34,17 +33,14 @@ describe("X Article extraction", () => {
       `https://mobile.twitter.com/i/article/${articleId}?s=19&t=1&si=abc`,
     ];
     for (const shape of shapes) {
-      expect(parseXArticleUrl(new URL(shape))).toEqual({ canonicalUrl: canonical, articleId });
       expect(parseXPostUrl(new URL(shape))).toBeUndefined();
     }
-    expect(parseXArticleUrl(new URL("https://x.com/i/article/"))).toBeUndefined();
-    expect(parseXArticleUrl(new URL("https://example.com/i/article/2076946210397552640"))).toBeUndefined();
 
     const fetchImpl = vi.fn<typeof fetch>();
-    await expect(extractXArticleFromUrl(`${canonical}?s=19`, {
+    await expect(extractXArticleFromUrl(`https://x.com/i/article/${articleId}?s=19`, {
       bearerToken: "test-bearer-token",
       fetchImpl,
-    })).rejects.toThrow(X_ARTICLE_LINK_NEEDS_POST);
+    })).rejects.toThrow("Enter an X post URL with a /username/status/id path.");
     expect(fetchImpl).not.toHaveBeenCalled();
 
     fetchImpl.mockResolvedValue(new Response(JSON.stringify({

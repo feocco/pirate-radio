@@ -9,7 +9,6 @@ import type { PirateRadioConfig } from "../src/config.js";
 import { createInitialState } from "../src/state.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
 import { shareIntake, shareNavigationCanWrite } from "../src/shareTarget.js";
-import { X_ARTICLE_LINK_NEEDS_POST } from "../src/xArticle.js";
 import { renderReaderHtml } from "../src/reader.js";
 import { webAppManifest } from "../src/webAppManifest.js";
 import { FakeAuthenticator, MemoryStore, memberUser } from "./support/fakes.js";
@@ -53,9 +52,9 @@ describe("shared text uses the quick-add URL extract", () => {
       kind: "reject",
       error: "Enter a valid URL.",
     });
-    await expect(shareIntake({ title: "", text: "https://x.com/i/article/1847291055839200000?s=19", url: "" }, navigation)).resolves.toMatchObject({
-      kind: "reject",
-      error: X_ARTICLE_LINK_NEEDS_POST,
+    await expect(shareIntake({ title: "", text: "https://x.com/i/article/1847291055839200000?s=19", url: "" }, navigation)).resolves.toEqual({
+      kind: "queue",
+      url: "https://x.com/i/article/1847291055839200000",
     });
   });
 });
@@ -180,24 +179,29 @@ describe("share target route", () => {
     });
   });
 
-  test("an X article link says to share the post and keeps the link visible", async () => {
+  test("an X article link share queues through the cloud-extract intake", async () => {
     const article = "https://mobile.x.com/i/article/2076946210397552640?s=19";
     const store = new MemoryStore();
     const queued: string[] = [];
     const baseUrl = await start(store, true, queued);
-    const response = await send(
-      `${baseUrl}/share-target?text=${encodeURIComponent(`Title ${article}`)}&url=`,
-      navigation,
-    );
-    expect(response.status).toBe(200);
-    expect(response.text).toContain(
-      'id="share-status" role="status">X article links aren\'t supported yet. Share the post that contains the article instead.</p>',
-    );
-    expect(response.text).toContain(`id="share-text">Title ${article}</p>`);
-    expect(response.text).not.toContain("Enter an X post URL");
-    expect(response.text).not.toContain("Enter a valid URL.");
-    expect(store.submissionRows).toHaveLength(0);
-    expect(queued).toEqual([]);
+    const previousKey = process.env.CURSOR_API_KEY;
+    process.env.CURSOR_API_KEY = "crsr_test";
+    try {
+      const response = await send(
+        `${baseUrl}/share-target?text=${encodeURIComponent(`Title ${article}`)}&url=`,
+        navigation,
+      );
+      expect(response.status).toBe(200);
+      expect(response.text).toContain('id="share-status" role="status">Queued.</p>');
+      expect(response.text).toContain('id="share-url">https://mobile.x.com/i/article/2076946210397552640</p>');
+    } finally {
+      if (previousKey === undefined) delete process.env.CURSOR_API_KEY;
+      else process.env.CURSOR_API_KEY = previousKey;
+    }
+    expect(store.submissionRows.map((item) => item.sourceUrl)).toEqual([
+      "https://mobile.x.com/i/article/2076946210397552640",
+    ]);
+    expect(queued).toEqual(["mobile-x-com-2076946210397552640"]);
   });
 
   test("a share with no link shows what arrived", async () => {
