@@ -11,6 +11,7 @@ const PAGE_SCRIPTS = new Set([
   "src/reader.ts",
   "src/addArticle.ts",
   "src/mediaPlayer.ts",
+  "src/shareTarget.ts",
 ]);
 
 const MISSING_TIMEOUT = "This outbound fetch has no AbortSignal.timeout. Add signal: AbortSignal.timeout(ms) on the call.";
