@@ -1,14 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { writeJsonAtomic } from "./atomicWrite.js";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { writeAlignment } from "./alignment.js";
 import { cacheStoryImage } from "./assets.js";
 import { isStoredPodcastEnclosureUrl, type PirateArticle } from "./feed.js";
 import { appendLibraryItem, type LibraryItem } from "./library.js";
 import { readLibraryManifest } from "./library.js";
-import { cloudExtractSlug } from "./cloudExtract.js";
-import { storySlug } from "./output.js";
-import { sanitizeSlug } from "./slug.js";
+import { articleIdentitySlug, librarySlugForStory, sanitizeSlug } from "./slug.js";
 import { createInitialState, type PirateRadioState } from "./state.js";
 import {
   ensureArticleThumbnail,
@@ -400,15 +398,11 @@ function findDecisionRecord(
   records: PirateRadioState["approved"] | PirateRadioState["skipped"],
   slug: string,
 ): { article: PirateArticle; decidedAt: string } | undefined {
-  return Object.values(records).find((record) => articleSlug(record.article) === slug);
+  return Object.values(records).find((record) => articleIdentitySlug(record.article) === slug);
 }
 
 function findSeenArticle(state: PirateRadioState, slug: string): PirateArticle | undefined {
-  return Object.values(state.seen).find((article) => articleSlug(article) === slug);
-}
-
-function articleSlug(article: PirateArticle): string {
-  return article.slug ?? basename(new URL(article.url).pathname);
+  return Object.values(state.seen).find((article) => articleIdentitySlug(article) === slug);
 }
 
 function customTextStory(title: string, text: string, slug: string, now: Date): Story {
@@ -429,10 +423,7 @@ function customTextStory(title: string, text: string, slug: string, now: Date): 
 }
 
 function librarySlugForArticle(article: PirateArticle, story: Story): string {
-  if (article.sourceType === "cloud-extract") {
-    return article.slug ?? cloudExtractSlug(story.sourceUrl);
-  }
-  return storySlug(story);
+  return librarySlugForStory(article.sourceType, story, article.slug);
 }
 
 async function storeStoryThumbnail(

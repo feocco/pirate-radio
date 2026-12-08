@@ -120,6 +120,11 @@ replace `npm test` or `npm run qa`.
   `criteria.json`, and `fixtures/<sha256>.html`). The committed First Things
   domain is criteria plus one redacted fixture and has no `parser.json`.
   `src/parsers/generated/registry.ts` is generated. Do not hot-load parser code.
+- Library identity for a source type is `librarySlugForStory` and
+  `articleIdentitySlug` in `src/slug.ts`. A stored slug is the identity. A
+  cloud-extract article with no slug keeps the path key. `tests/library-slug.test.ts`
+  rejects `basename(new URL(...))`, a `?? slugFromUrl` fallback, and
+  `const slug = storySlug(story)` in `src/workflow.ts`.
 - Vitest tests live in `tests/`. The browser check lives in `tests/qa/`.
   Shared fixtures live in `tests/fixtures/` and `scripts/dev/seed-assets/`.
 - `scripts/dev/local-oidc.mjs`, `scripts/dev/seed.mjs`, and

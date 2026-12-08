@@ -1,7 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { writeJsonAtomic } from "./atomicWrite.js";
 import { join } from "node:path";
+import { storySlug } from "./slug.js";
 import type { Story, WrittenStoryOutputs } from "./types.js";
+
+export { storySlug };
 
 export async function writeStoryOutputs(
   story: Story,
@@ -22,25 +25,3 @@ export async function writeStoryOutputs(
   return { slug, textPath, jsonPath };
 }
 
-export function storySlug(story: Pick<Story, "sourceUrl" | "title">): string {
-  try {
-    const pathname = new URL(story.sourceUrl).pathname;
-    const urlSlug = pathname.split("/").filter(Boolean).at(-1);
-    if (urlSlug) {
-      return sanitizeSlug(urlSlug);
-    }
-  } catch {
-  }
-
-  return sanitizeSlug(story.title);
-}
-
-function sanitizeSlug(value: string): string {
-  return (
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "story"
-  );
-}
