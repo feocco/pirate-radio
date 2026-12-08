@@ -277,12 +277,35 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
       await bravo.locator(".shk-btn_toggle").click();
       await expect.poll(() => shownSeconds(bravo.locator(".shk-time_now")), { timeout: 10_000 }).toBeGreaterThan(42);
       await bravo.locator(".shk-btn_toggle").click();
-      expect(hits("PUT", "/progress/"), "pause saves").toBeGreaterThan(0);
+      await expect.poll(() => hits("PUT", "/progress/"), { timeout: 5_000 }).toBeGreaterThan(0);
       const audioPaths = requests.filter((request) => request.method === "GET" && request.path.startsWith("/audio/")).map((request) => request.path);
       expect(new Set(audioPaths), "play loads only bravo").toEqual(new Set(["/audio/bravo.mp3"]));
       expect(errors).toEqual([]);
       await page.close();
     }
+  });
+
+  test("pause while the file is still loading saves once the saved position is applied", async () => {
+    seedPlayback();
+    const { page, hits, written, errors } = await open("/");
+    await page.locator(".item h2").nth(3).waitFor();
+    let releaseAudio: (() => void) | undefined;
+    const audioHeld = new Promise<void>((resolve) => {
+      releaseAudio = resolve;
+    });
+    await page.route("**/audio/bravo.mp3", async (route) => {
+      await audioHeld;
+      await route.continue();
+    });
+    const bravo = page.locator(".item", { hasText: "Bravo" });
+    await bravo.locator(".shk-btn_toggle").click();
+    await page.waitForTimeout(100);
+    await bravo.locator(".shk-btn_toggle").click();
+    releaseAudio!();
+    await expect.poll(() => hits("PUT", "/progress/bravo"), { timeout: 5_000 }).toBeGreaterThan(0);
+    expect(Math.min(...written().map(([, seconds]) => seconds)), "held load does not save zero").toBeGreaterThan(0);
+    expect(errors.filter((error) => error.name !== "AbortError")).toEqual([]);
+    await page.close();
   });
 
   test("play is centered on every card's seek bar, with the skips and edges balanced", async () => {
