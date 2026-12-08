@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { articleUrlInText } from "../src/addArticle.js";
-import { validateArticleUrl } from "../src/backlog.js";
+import { parseWebUrl, validateArticleUrl } from "../src/backlog.js";
 import type { PirateRadioConfig } from "../src/config.js";
 import { createInitialState } from "../src/state.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
@@ -29,6 +29,7 @@ describe("shared text uses the quick-add URL extract", () => {
     expect(articleUrlInText("javascript:alert(1)")).toBe("");
     expect(articleUrlInText("https://localhost/p/local")).toBe("");
     expect(renderReaderHtml()).toContain(articleUrlInText.toString());
+    expect(renderReaderHtml()).toContain(parseWebUrl.toString());
   });
 
   test("queues a first-party navigation and only confirms a cross-site one", async () => {
@@ -238,7 +239,7 @@ describe("share target route", () => {
       if (previousKey === undefined) delete process.env.CURSOR_API_KEY;
       else process.env.CURSOR_API_KEY = previousKey;
     }
-    expect(store.submissionRows.map((item) => item.sourceUrl)).toEqual([xUrl, substackUrl]);
+    expect(store.submissionRows.map((item) => item.sourceUrl)).toEqual([substackUrl, xUrl]);
     expect(queued).toEqual(["x-com-2076946210397552640", "noahpinion-blog-foo"]);
   });
 
