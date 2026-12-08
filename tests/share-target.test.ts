@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { articleUrlInText } from "../src/addArticle.js";
-import { validateArticleUrl } from "../src/backlog.js";
+import { parseWebUrl, validateArticleUrl } from "../src/backlog.js";
 import type { PirateRadioConfig } from "../src/config.js";
 import { createInitialState } from "../src/state.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
@@ -29,6 +29,7 @@ describe("shared text uses the quick-add URL extract", () => {
     expect(articleUrlInText("javascript:alert(1)")).toBe("");
     expect(articleUrlInText("https://localhost/p/local")).toBe("");
     expect(renderReaderHtml()).toContain(articleUrlInText.toString());
+    expect(renderReaderHtml()).toContain(parseWebUrl.toString());
   });
 
   test("queues a first-party navigation and only confirms a cross-site one", async () => {
@@ -56,6 +57,39 @@ describe("shared text uses the quick-add URL extract", () => {
       kind: "queue",
       url: "https://x.com/i/article/1847291055839200000",
     });
+  });
+
+  test("scheme-less X article and Substack text shares queue as https URLs", async () => {
+    const xText = "x.com/i/article/2076946210397552640";
+    const xUrl = "https://x.com/i/article/2076946210397552640";
+    const substackText = "www.noahpinion.blog/p/foo";
+    const substackUrl = "https://www.noahpinion.blog/p/foo";
+    expect(articleUrlInText(xText)).toBe(xUrl);
+    expect(articleUrlInText(`Read ${substackText}`)).toBe(substackUrl);
+    await expect(shareIntake({ title: "", text: xText, url: "" }, navigation)).resolves.toEqual({
+      kind: "queue",
+      url: xUrl,
+    });
+    await expect(shareIntake({ title: "Noahpinion", text: `Read ${substackText}`, url: "" }, navigation)).resolves.toEqual({
+      kind: "queue",
+      url: substackUrl,
+    });
+  });
+
+  test("javascript, ftp, mailto, and plain text stay rejected", async () => {
+    for (const text of [
+      "javascript:alert(1)",
+      "ftp://files.example/doc",
+      "mailto:reader@example.com",
+      "see ftp://files.example/doc please",
+      "not a url",
+    ]) {
+      expect(articleUrlInText(text)).toBe("");
+      await expect(shareIntake({ title: "", text, url: "" }, navigation)).resolves.toMatchObject({
+        kind: "reject",
+        error: "Enter a valid URL.",
+      });
+    }
   });
 });
 
@@ -177,6 +211,36 @@ describe("share target route", () => {
       ok: true,
       url: canonical,
     });
+  });
+
+  test("scheme-less X article and Substack text shares are queued as https URLs", async () => {
+    const xText = "x.com/i/article/2076946210397552640";
+    const xUrl = "https://x.com/i/article/2076946210397552640";
+    const substackText = "www.noahpinion.blog/p/foo";
+    const substackUrl = "https://www.noahpinion.blog/p/foo";
+    const store = new MemoryStore();
+    const queued: string[] = [];
+    const baseUrl = await start(store, true, queued);
+    const previousKey = process.env.CURSOR_API_KEY;
+    process.env.CURSOR_API_KEY = "crsr_test";
+    try {
+      const xShare = await send(`${baseUrl}/share-target?text=${encodeURIComponent(xText)}&url=`, navigation);
+      const substackShare = await send(
+        `${baseUrl}/share-target?text=${encodeURIComponent(`Read ${substackText}`)}&url=`,
+        navigation,
+      );
+      expect(xShare.status).toBe(200);
+      expect(substackShare.status).toBe(200);
+      expect(xShare.text).toContain(`id="share-url">${xUrl}</p>`);
+      expect(xShare.text).toContain('id="share-status" role="status">Queued.</p>');
+      expect(substackShare.text).toContain(`id="share-url">${substackUrl}</p>`);
+      expect(substackShare.text).toContain('id="share-status" role="status">Queued.</p>');
+    } finally {
+      if (previousKey === undefined) delete process.env.CURSOR_API_KEY;
+      else process.env.CURSOR_API_KEY = previousKey;
+    }
+    expect(store.submissionRows.map((item) => item.sourceUrl)).toEqual([substackUrl, xUrl]);
+    expect(queued).toEqual(["x-com-2076946210397552640", "noahpinion-blog-foo"]);
   });
 
   test("an X article link share queues through the cloud-extract intake", async () => {

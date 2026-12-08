@@ -94,6 +94,31 @@ describe("library slugs", () => {
     expect(hostScopedSlug(DARIO)).not.toBe(hostScopedSlug(OTHER));
   });
 
+  test("an X article ?a= param shares the bare URL seen key and slug", async () => {
+    const bare = "https://x.com/i/article/2076946210397552640";
+    const tracked = `${bare}?a=mrqMBcI-0D1qHg4J2bQ&s=19`;
+    const manifest: LibraryManifest = { version: 1, updatedAt: "2026-12-08T00:00:00.000Z", items: [] };
+    const state = createInitialState();
+    const input = {
+      cursorApiKey: "test-key",
+      manifest,
+      state,
+      statePath: "/tmp/pirate-radio-slug-state.json",
+      processingSlugs: new Set<string>(),
+      writeState: vi.fn(async () => {}),
+      startConversion: vi.fn(async () => {}),
+    };
+    const fromTracked = await queueBacklogUrlConversion({ ...input, url: tracked });
+    const fromBare = await queueBacklogUrlConversion({ ...input, url: bare });
+    expect(fromTracked).toEqual(fromBare);
+    expect(fromTracked).toMatchObject({ ok: true, status: "queued", slug: "x-com-2076946210397552640" });
+    expect(Object.keys(state.seen)).toEqual([bare]);
+    expect(state.seen[bare]?.id).toBe(bare);
+    expect(state.seen[bare]?.url).toBe(bare);
+    expect(state.seen[bare]?.canonicalUrl).toBe(bare);
+    expect(state.pending["x-com-2076946210397552640"]?.id).toBe(bare);
+  });
+
   test("every X host shares one x.com slug, and a slugless record still uses the path key", () => {
     const articleId = "2076946210397552640";
     const hosts = [

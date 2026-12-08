@@ -260,20 +260,20 @@ function titleFromSlug(slug: string): string {
 
 const SUBSTACK_REDIRECT_TIMEOUT_MS = 10_000;
 
-function parseWebUrl(value: string): URL | undefined {
+export function parseWebUrl(value: string): URL | undefined {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  const url = tryUrl(trimmed) ?? tryUrl(`https://${trimmed}`);
+  const url = webUrl(trimmed) ?? webUrl(`https://${trimmed}`);
   if (!url) return undefined;
   if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
   return url;
-}
 
-function tryUrl(value: string): URL | undefined {
-  try {
-    return new URL(value);
-  } catch {
-    return undefined;
+  function webUrl(input: string): URL | undefined {
+    try {
+      return new URL(input);
+    } catch {
+      return undefined;
+    }
   }
 }
 

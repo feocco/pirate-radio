@@ -63,7 +63,7 @@ describe("extractor router", () => {
 
     await expectCloud(
       `https://www.x.com/i/article/${articleId}?a=track&s=19`,
-      `https://www.x.com/i/article/${articleId}?a=track`,
+      `https://www.x.com/i/article/${articleId}`,
     );
     await expectCloud(
       `https://mobile.twitter.com/i/web/status/${articleId}?t=1`,
@@ -152,8 +152,22 @@ describe("extractor router", () => {
     });
   });
 
+  test("an i/article URL with Android tracking extracts and slugs like the bare URL", async () => {
+    const bare = "https://x.com/i/article/2076946210397552640";
+    const tracked = `${bare}?a=mrqMBcI-0D1qHg4J2bQ&s=19`;
+    const bareValidation = await validateArticleUrl(bare);
+    const trackedValidation = await validateArticleUrl(tracked);
+    expect(trackedValidation).toEqual(bareValidation);
+    expect(bareValidation).toMatchObject({
+      ok: true,
+      url: bare,
+      slug: "x-com-2076946210397552640",
+    });
+    await expectCloud(tracked, bare);
+  });
+
   test("cloud extract keeps the query string and drops tracking params", async () => {
-    const source = "https://notes.example/essay/pacing?ref=newsletter&s=19&t=2&si=abc&utm_source=x&utm_campaign=fall&triedRedirect=true&via=joe";
+    const source = "https://notes.example/essay/pacing?ref=newsletter&a=track&s=19&t=2&si=abc&utm_source=x&utm_campaign=fall&triedRedirect=true&via=joe";
     const kept = "https://notes.example/essay/pacing?ref=newsletter&via=joe";
     const validation = await validateArticleUrl(source);
     expect(validation).toMatchObject({ ok: true, url: kept, sourceType: "cloud-extract" });

@@ -133,7 +133,7 @@ function stripTrackingSearch(url: URL): void {
   const drop: string[] = [];
   for (const key of [...url.searchParams.keys()]) {
     const name = key.toLowerCase();
-    if (name === "s" || name === "t" || name === "si" || name === "triedredirect" || name.startsWith("utm_")) {
+    if (name === "a" || name === "s" || name === "t" || name === "si" || name === "triedredirect" || name.startsWith("utm_")) {
       drop.push(key);
     }
   }

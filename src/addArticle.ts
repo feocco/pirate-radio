@@ -1,17 +1,24 @@
-import { validateArticleUrl } from "./backlog.js";
+import { parseWebUrl, validateArticleUrl } from "./backlog.js";
 import { publicFailureReason } from "./notifications.js";
 import type { Story } from "./types.js";
 
 export function articleUrlInText(value: string): string {
-  const match = String(value || "").match(/https?:\/\/[^\s<>"']+/i);
-  if (!match) return "";
-  try {
-    const url = new URL(match[0].replace(/[),.;]+$/, ""));
-    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-    if (!url.hostname.includes(".")) return "";
+  const text = String(value || "");
+  const explicit = text.match(/https?:\/\/[^\s<>"']+/i);
+  if (explicit) return acceptedWebUrl(explicit[0]);
+  for (const raw of text.split(/\s+/)) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) continue;
+    const accepted = acceptedWebUrl(raw);
+    if (accepted) return accepted;
+  }
+  return "";
+
+  function acceptedWebUrl(raw: string): string {
+    const trimmed = raw.replace(/^[("'<]+/, "").replace(/[),.;]+$/, "");
+    if (!/^https?:\/\//i.test(trimmed) && !trimmed.includes("/")) return "";
+    const url = parseWebUrl(trimmed);
+    if (!url || !url.hostname.includes(".")) return "";
     return url.toString();
-  } catch {
-    return "";
   }
 }
 
@@ -164,6 +171,7 @@ function renderAddArticleScript(): string {
   let addPreviewTitle = "";
   let watchedUrl = "";
 
+  ${parseWebUrl.toString()}
   const addUrlIn = ${articleUrlInText.toString()};
 
   function addSiteLabel(value) {
