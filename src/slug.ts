@@ -71,7 +71,7 @@ export function articleIdentitySlug(article: {
   if (article.slug) return article.slug;
   switch (article.sourceType) {
     case "cloud-extract":
-      return hostScopedSlug(article.url);
+      return slugFromUrl(article.url);
     case "pirate-wires":
     case "substack":
     case "x":
