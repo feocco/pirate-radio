@@ -194,6 +194,7 @@ export function renderMediaPlayerClient(userId?: string): string {
       let state = "idle";
       let userAdjusted = false;
       let ignoreSeeked = 0;
+      let saveAfterRestore = false;
       const listeners = [];
       const listen = (target, type, handler, options) => {
         target.addEventListener(type, handler, options);
@@ -245,7 +246,11 @@ export function renderMediaPlayerClient(userId?: string): string {
             await next("seeked");
           }
         }
-        if (state === "restoring") state = audio.paused ? "ready" : "listening";
+        if (state !== "restoring") return;
+        const pausedDuringRestore = saveAfterRestore;
+        saveAfterRestore = false;
+        state = audio.paused ? "ready" : "listening";
+        if (pausedDuringRestore && audio.paused && audio.currentTime > 0) saveProgress(track.slug, audio, true);
       }
       listen(audio, "play", () => {
         if (state === "idle") {
@@ -266,7 +271,10 @@ export function renderMediaPlayerClient(userId?: string): string {
         save(true);
       });
       listen(audio, "timeupdate", () => save());
-      listen(audio, "pause", () => save(true));
+      listen(audio, "pause", () => {
+        if (state === "restoring") saveAfterRestore = true;
+        else save(true);
+      });
       listen(audio, "ended", () => save(true, true));
       listen(window, "pagehide", () => save(true));
       showSaved();

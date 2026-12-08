@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { copyFile, readFile } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
+import { join } from "node:path";
 import { Pool, type PoolClient } from "pg";
 import type {
   ApplicationUser,
@@ -292,11 +293,8 @@ export class PirateRadioDatabase implements PirateRadioStore {
     const result = await this.pool.query("SELECT * FROM playback_progress WHERE user_id = $1 ORDER BY slug", [userId]);
     const users = { default: Object.fromEntries(result.rows.map((row) => [String(row.slug), mapProgress(row)])) };
     const output = { version: 1, updatedAt: new Date().toISOString(), users };
-    await mkdir(libraryDir, { recursive: true });
     const path = join(libraryDir, `progress.rollback.${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-    const temporary = `${path}.${process.pid}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(output, null, 2)}\n`, "utf8");
-    await rename(temporary, path);
+    await writeJsonAtomic(path, output);
     JSON.parse(await readFile(path, "utf8"));
     return { count: result.rowCount ?? 0, path };
   }

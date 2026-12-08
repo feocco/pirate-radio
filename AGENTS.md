@@ -113,8 +113,9 @@ replace `npm test` or `npm run qa`.
   `/auth/login`, and `/auth/callback`.
 - Postgres (`src/database.ts`) holds users, sessions, progress, and
   submissions. MP3, story JSON, images, alignment, and `index.json` stay in
-  the library directory. `src/library.ts` replaces `index.json` by writing a
-  temp file and renaming it. `src/state.ts` does the same for service state.
+  the library directory. JSON replacement is `writeJsonAtomic` in
+  `src/atomicWrite.ts`. `tests/atomic-write.test.ts` rejects every other
+  `writeFile` of `JSON.stringify` under `src/`.
 - A host parser is data under `src/parsers/domains/<id>/` (`parser.json`,
   `criteria.json`, and `fixtures/<sha256>.html`). The committed First Things
   domain is criteria plus one redacted fixture and has no `parser.json`.
@@ -291,7 +292,7 @@ its successors). They are requirements for Phase 1. `npm run parsers:check`
   behind the same opaque application session.
 - Durable user/session/progress/submission state belongs in Postgres. MP3,
   story, image, alignment, library-manifest, and RSS operational state remain
-  filesystem-owned and must use atomic replacement for JSON writes.
+  filesystem-owned.
 - Set `PWR_HEADLESS=true` for Docker or other headless hosts.
 - X Articles try the official Post lookup API with `X_API_BEARER_TOKEN` first.
   A link that the extractor does not claim, or a claim that fails, falls through to

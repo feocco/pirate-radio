@@ -1,5 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import type { CloudExtractAnchors } from "./cloudExtract.js";
 
 export interface CloudHostFingerprint {
@@ -120,10 +121,7 @@ async function mutateCloudHostStore<T>(
     result = mutate(store);
     store.version = 1;
     store.updatedAt = new Date().toISOString();
-    await mkdir(dirname(path), { recursive: true });
-    const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(store, null, 2)}\n`, "utf8");
-    await rename(temporary, path);
+    await writeJsonAtomic(path, store);
   });
   writeQueues.set(path, next);
   try {

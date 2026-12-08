@@ -1,4 +1,5 @@
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import { updateLibraryThumbnail, type LibraryItem } from "./library.js";
 import {
   ensureArticleThumbnail,
@@ -160,9 +161,7 @@ async function writeStoryThumbnail(path: string | undefined, thumbnail: {
   if (thumbnail.originalUrl) story.heroImageOriginalUrl = thumbnail.originalUrl;
   if (thumbnail.generated) story.imageGenerated = true;
   else delete story.imageGenerated;
-  const temporary = `${path}.${process.pid}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(story, null, 2)}\n`);
-  await rename(temporary, path);
+  await writeJsonAtomic(path, story);
 }
 
 function httpUrl(value: string | undefined): string | undefined {

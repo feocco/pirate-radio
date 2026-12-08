@@ -1,5 +1,5 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeBytesAtomic } from "./atomicWrite.js";
 import sharp from "sharp";
 import { isCreditExhaustedError } from "./credits.js";
 import {
@@ -190,12 +190,8 @@ async function writeImageFile(
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     throw new Error("Refusing to store a thumbnail for an unsafe slug.");
   }
-  const imageDir = join(libraryDir, "images");
-  await mkdir(imageDir, { recursive: true });
-  const imagePath = join(imageDir, `${slug}.webp`);
-  const temporary = `${imagePath}.${process.pid}.tmp`;
-  await writeFile(temporary, bytes);
-  await rename(temporary, imagePath);
+  const imagePath = join(libraryDir, "images", `${slug}.webp`);
+  await writeBytesAtomic(imagePath, bytes);
   return { imagePath, imageUrl: `/images/${slug}.webp` };
 }
 

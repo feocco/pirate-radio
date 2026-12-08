@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import { basename, join } from "node:path";
 import { writeAlignment } from "./alignment.js";
 import { cacheStoryImage } from "./assets.js";
@@ -136,7 +137,7 @@ export async function handleArticleDecision(
   });
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
-  await writeFile(jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
+  await writeJsonAtomic(jsonPath, story);
   const skippedBeforeSpeech = skippedDuringAccept();
   if (skippedBeforeSpeech) return skippedBeforeSpeech;
   const ttsResult = await input.synthesize({
@@ -219,7 +220,7 @@ export async function createCustomTextAudio(
   });
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
-  await writeFile(jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
+  await writeJsonAtomic(jsonPath, story);
   const ttsResult = await input.synthesize({
     title: story.title,
     text: story.text,
@@ -316,7 +317,7 @@ export async function refreshLibraryArticle(
   await mkdir(join(input.libraryDir, "text"), { recursive: true });
   await mkdir(join(input.libraryDir, "stories"), { recursive: true });
   await writeFile(item.textPath, `${story.title}\n\n${story.text}\n`, "utf8");
-  await writeFile(item.jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
+  await writeJsonAtomic(item.jsonPath, story);
 
   let audioPath = item.audioPath;
   let estimatedCostUsd = item.estimatedCostUsd;

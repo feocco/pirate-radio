@@ -1,5 +1,6 @@
-import { copyFile, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, stat, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { writeJsonAtomic } from "./atomicWrite.js";
 import { parseFile } from "music-metadata";
 import type { ThumbnailOrigin } from "./types.js";
 
@@ -288,12 +289,6 @@ function libraryRelativePath(libraryRoot: string, path: string): string {
 
 async function writeManifest(libraryDir: string, manifest: LibraryManifest): Promise<void> {
   await writeJsonAtomic(manifestPath(libraryDir), manifest);
-}
-
-async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
-  const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  await rename(temporary, path);
 }
 
 export function manifestPath(libraryDir: string): string {
