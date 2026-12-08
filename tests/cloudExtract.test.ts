@@ -49,17 +49,24 @@ describe("cloud extract contract", () => {
       classifyUnsupportedHttpsArticleUrl("https://darioamodei.com/post/we-must-pace-the-frontier?utm=1#comments"),
     ).toEqual({
       ok: true,
-      url: "https://darioamodei.com/post/we-must-pace-the-frontier",
+      url: "https://darioamodei.com/post/we-must-pace-the-frontier?utm=1",
       slug: "darioamodei-com-we-must-pace-the-frontier",
       sourceType: "cloud-extract",
       sourceName: "darioamodei.com",
     });
   });
 
-  test("rejects http and bare hosts from the unsupported-host classifier", () => {
+  test("rejects non-web schemes and bare hosts from the unsupported-host classifier", () => {
     expect(classifyUnsupportedHttpsArticleUrl("http://darioamodei.com/post/we-must-pace-the-frontier")).toEqual({
+      ok: true,
+      url: "http://darioamodei.com/post/we-must-pace-the-frontier",
+      slug: "darioamodei-com-we-must-pace-the-frontier",
+      sourceType: "cloud-extract",
+      sourceName: "darioamodei.com",
+    });
+    expect(classifyUnsupportedHttpsArticleUrl("ftp://darioamodei.com/post/we-must-pace-the-frontier")).toEqual({
       ok: false,
-      error: "Enter an https article URL.",
+      error: "Enter a valid URL.",
     });
     expect(classifyUnsupportedHttpsArticleUrl("https://darioamodei.com/")).toEqual({
       ok: false,
@@ -75,7 +82,7 @@ describe("cloud extract contract", () => {
     expect(classifyUnsupportedHttpsArticleUrl("https://twitter.com/i/article/2076946210397552640?t=1")).toEqual({
       ok: true,
       url: "https://twitter.com/i/article/2076946210397552640",
-      slug: "twitter-com-2076946210397552640",
+      slug: "x-com-2076946210397552640",
       sourceType: "cloud-extract",
       sourceName: "twitter.com",
     });

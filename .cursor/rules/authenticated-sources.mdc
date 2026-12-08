@@ -15,8 +15,10 @@ This file/directory contains that logic. Keep the distinction explicit.
   logged-in persistent Playwright profile (`PWR_PROFILE_DIR`). Without a session
   it fails closed with `PirateWiresAuthRequiredError`. Canonical host is
   `www.piratewires.com`; the RSS feed is `piratewires.substack.com`.
-- **X Articles** (`src/xArticle.ts`): require `X_API_BEARER_TOKEN` and use the
-  official Post lookup API. Do NOT add a browser-scraping fallback for X.
+- **X Articles** (`src/xArticle.ts`): try `X_API_BEARER_TOKEN` and the official
+  Post lookup API first. A link that the extractor does not claim, or a claim that
+  fails, falls through to cloud extract, which may open the X page. Joe
+  approved that fallback on Dec 7, 2026. Do not add a separate X scraper.
 - **Public sources** (Substack / Hyperdimensional): no authentication. Extracted
   via plain HTTP fetch; no profile or token needed.
 
@@ -28,7 +30,9 @@ Cloud Agents have no Pirate Wires login session and (unless set) no
 - Pirate Wires: cloud runs get real title/author/date and the public hero image,
   but body text falls back to the RSS summary unless a logged-in Playwright
   profile is provided. `scripts/dev/harvest.mjs` follows this same fallback.
-- X: conversions fail without `X_API_BEARER_TOKEN` (add it as a Cursor Secret).
+- X: the Post lookup API needs `X_API_BEARER_TOKEN` (add it as a Cursor Secret).
+  When that call does not claim the link or fails, cloud extract needs
+  `CURSOR_API_KEY`.
 - Public sources are unaffected and yield full body text.
 - The relevant domains must also be on the Cloud Agent network allowlist
   (e.g. `piratewires.substack.com`, `substackcdn.com`, plus the X API host).
@@ -46,4 +50,4 @@ runtime, not your ability to edit code or ship features.
   body text to paper over a missing session.
 - Keep the public vs authenticated code paths separate; do not require a token
   or profile for public sources.
-- Do not add an X scraping fallback (see `AGENTS.md`).
+- Do not add a separate X scraper. Cloud extract is the fallback (see `AGENTS.md`).

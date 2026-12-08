@@ -88,12 +88,12 @@ describe("extractor router", () => {
     const canonical = "https://x.com/demishassabis/status/2076957440109625718";
     vi.stubEnv("X_API_BEARER_TOKEN", "test-token");
 
-    const failure = vi.fn(async () => new Response("unavailable", { status: 500, statusText: "Error" }));
+    const failure = vi.fn<typeof fetch>(async () => new Response("unavailable", { status: 500, statusText: "Error" }));
     vi.stubGlobal("fetch", failure);
     await expectCloud(statusUrl, canonical);
     expect(String(failure.mock.calls[0]?.[0])).toContain("https://api.x.com/2/tweets/2076957440109625718");
 
-    const empty = vi.fn(async () => new Response(JSON.stringify({
+    const empty = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
       data: { article: { title: "Untitled", plain_text: "   " } },
     }), { status: 200 }));
     vi.stubGlobal("fetch", empty);
@@ -132,7 +132,7 @@ describe("extractor router", () => {
     expect(story.title).toBe("Harbor");
     expect(parsed.createAgent).not.toHaveBeenCalled();
 
-    const failed = vi.fn(async () => new Response("nope", { status: 502, statusText: "Bad Gateway" }));
+    const failed = vi.fn<typeof fetch>(async () => new Response("nope", { status: 502, statusText: "Bad Gateway" }));
     vi.stubGlobal("fetch", failed);
     await expectCloud(articleUrl, articleUrl);
     expect(String(failed.mock.calls[0]?.[0])).toBe(articleUrl);
@@ -185,7 +185,7 @@ describe("extractor router", () => {
     const statusUrl = "https://mobile.twitter.com/demishassabis/status/2076957440109625718?s=20";
     const canonical = "https://x.com/demishassabis/status/2076957440109625718";
     vi.stubEnv("X_API_BEARER_TOKEN", "test-token");
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
       data: { id: "2076957440109625718" },
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchImpl);

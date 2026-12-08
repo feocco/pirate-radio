@@ -201,7 +201,7 @@ describe("share target route", () => {
     expect(store.submissionRows.map((item) => item.sourceUrl)).toEqual([
       "https://mobile.x.com/i/article/2076946210397552640",
     ]);
-    expect(queued).toEqual(["mobile-x-com-2076946210397552640"]);
+    expect(queued).toEqual(["x-com-2076946210397552640"]);
   });
 
   test("a share with no link shows what arrived", async () => {

@@ -18,13 +18,14 @@ filter.
    stable Yes/No action IDs.
 4. Listen for Home Assistant `mobile_app_notification_action` events over
    WebSocket.
-5. On article approval, extract Pirate Wires through the saved Playwright
-   profile, fetch public Substack HTML directly, or retrieve an X Article's
-   structured `article` field and expanded author account through the official
-   Post lookup API. Unsupported `https` article URLs go through
-   `src/cloudExtract.ts`, which launches a Cursor Cloud Agent against
-   `feocco/pirate-radio` without opening a PR, waits
-   for a Story JSON artifact, and then uses the same story-to-TTS path.
+5. On article approval, `extractStoryFromUrl` asks the X API, the public
+   Substack fetch, and the Pirate Wires Playwright profile, in that order.
+   Each extractor returns the story, declines the URL, or fails. A decline or
+   a failure goes to `src/cloudExtract.ts`, which launches a Cursor Cloud Agent
+   against `feocco/pirate-radio` without opening a PR, waits for a Story JSON
+   artifact, and then uses the same story-to-TTS path. X links are included in
+   that fallback. A Pirate Wires login failure stops there, because the
+   logged-out page is only a preview.
    Custom text entries skip extraction and create a story object directly from
    title/body.
 6. Store a local thumbnail for every article. `src/thumbnails.ts` uses the page image when one exists, and otherwise asks the xAI client for a picture. The reader loads only files under `/images/`. Synthesize MP3 audio through the

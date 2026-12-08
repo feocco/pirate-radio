@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   PirateWiresAuthRequiredError,
   canonicalPirateWiresUrl,
@@ -6,6 +6,7 @@ import {
   profileDirFromEnv,
   validatePirateWiresAccess,
 } from "../src/browser.js";
+import type { CloudAgentFactory } from "../src/cloudExtract.js";
 import { expectTimeoutBudget } from "./support/timeouts.js";
 
 describe("browser extraction URLs", () => {
@@ -48,11 +49,24 @@ describe("browser extraction URLs", () => {
     ).not.toThrow();
   });
 
-  test("a public article fetch past its 30s budget rejects with the timeout", async () => {
+  test("a public article fetch past its 30s budget falls through to cloud extract", async () => {
     const timeout = expectTimeoutBudget(30_000, { globalFetch: true });
-    await expect(extractStoryFromUrl("https://www.hyperdimensional.co/p/public-piece")).rejects.toMatchObject({
-      name: "TimeoutError",
+    const createAgent: CloudAgentFactory = vi.fn(async () => ({
+      send: async () => ({ wait: async () => ({ status: "finished" as const }) }),
+      listArtifacts: async () => [{ path: "artifacts/story.json" }],
+      downloadArtifact: async () => new Uint8Array(Buffer.from(JSON.stringify({
+        title: "Cloud Story",
+        text: "Extracted after the public fetch timed out.",
+        extractedAt: "2026-12-08T00:00:00.000Z",
+      }))),
+      close: vi.fn(),
+    }));
+    const story = await extractStoryFromUrl("https://www.hyperdimensional.co/p/public-piece", {
+      apiKey: "crsr_test",
+      createAgent,
     });
+    expect(story.title).toBe("Cloud Story");
+    expect(createAgent).toHaveBeenCalledTimes(1);
     timeout.verify();
   });
 });

@@ -15,7 +15,7 @@ The app reads configuration from environment variables.
 | `PIRATE_RADIO_POLL_INTERVAL_MS` | `900000` | Poll interval. |
 | `PIRATE_RADIO_MAX_NOTIFICATIONS_PER_POLL` | `1` | Notification cap per poll. |
 | `PIRATE_RADIO_ENABLE_ALIGNMENT` | `false` | Set to `true` to run the optional post-TTS Whisper word-timestamp prototype. |
-| `PIRATE_RADIO_DISABLED_PARSERS` | empty | Comma-separated parser ids skipped by `matchParser`. Empty leaves the compiled registry unchanged. Queue and extract handlers keep the current URL classifier until request routing is wired. |
+| `PIRATE_RADIO_DISABLED_PARSERS` | empty | Comma-separated parser ids skipped by `matchParser`. Empty leaves the compiled registry unchanged. Extract does not call `matchParser`. The compiled registry is empty, and the service does not load `src/parsers/domains` at request time. |
 | `DATABASE_URL` | none | Required Postgres connection URL for application identity and per-user state. |
 | `PIRATE_RADIO_OIDC_ISSUER` | none | Required exact Authentik provider issuer URL. |
 | `PIRATE_RADIO_OIDC_CLIENT_ID` | none | Required OIDC client id. |
@@ -27,7 +27,7 @@ The app reads configuration from environment variables.
 | `PIRATE_RADIO_SESSION_HOURS` | `24` | Fixed, non-rolling opaque session lifetime. |
 | `PWR_HEADLESS` | unset | Set to `true` for Docker/headless Playwright. |
 | `PWR_PROFILE_DIR` | `.playwright-profile` | Playwright browser profile path. Use a durable mounted path in Docker. |
-| `X_API_BEARER_TOKEN` | none | App-only X API bearer token required for pasted X Article conversions. |
+| `X_API_BEARER_TOKEN` | none | App-only X API bearer token. The Post lookup API uses it first. Cloud extract is the fallback when that call does not claim the link or fails. |
 | `XAI_API_KEY` | none | Required for approved TTS generation. |
 | `CURSOR_API_KEY` | none | Cursor user or repository-scoped service-account key used by `src/cloudExtract.ts` to launch Cloud Agents against `feocco/pirate-radio` for unsupported article URLs. Extract does not open a PR. The extract wait fails closed after 10 minutes. |
 | `PIRATE_RADIO_CLOUD_MODEL` | `grok-4.7` | Model id passed to `Agent.create` for cloud extract and host-adapter agents. A blank value keeps `grok-4.7`. |

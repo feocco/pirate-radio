@@ -1,6 +1,7 @@
 import { cursorCreditExhausted, isCreditExhaustedError } from "./credits.js";
 import { sanitizeSlug, slugFromUrl } from "./slug.js";
 import type { Story, StoryContentBlock } from "./types.js";
+import { isXHostname } from "./xArticle.js";
 
 export type UnsupportedArticleUrlClassification =
   | {
@@ -131,9 +132,22 @@ export function hostDisplayName(hostname: string): string {
 
 export function cloudExtractSlug(url: string): string {
   const parsed = new URL(url);
-  const host = sanitizeSlug(hostDisplayName(parsed.hostname));
+  const hostName = isXHostname(parsed.hostname) ? "x.com" : hostDisplayName(parsed.hostname);
+  const host = sanitizeSlug(hostName);
   const path = slugFromUrl(url);
   return sanitizeSlug(`${host}-${path}`);
+}
+
+function stripTrackingSearch(url: URL): void {
+  const drop: string[] = [];
+  for (const key of [...url.searchParams.keys()]) {
+    const name = key.toLowerCase();
+    if (name === "s" || name === "t" || name === "si" || name === "triedredirect" || name.startsWith("utm_")) {
+      drop.push(key);
+    }
+  }
+  for (const key of drop) url.searchParams.delete(key);
+  url.hash = "";
 }
 
 export function decodeArtifactBytes(bytes: Uint8Array): string {
@@ -180,8 +194,8 @@ export function classifyUnsupportedHttpsArticleUrl(value: string): UnsupportedAr
     return { ok: false, error: "Enter a valid URL." };
   }
 
-  if (url.protocol !== "https:") {
-    return { ok: false, error: "Enter an https article URL." };
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return { ok: false, error: "Enter a valid URL." };
   }
 
   const parts = url.pathname.split("/").filter(Boolean);
@@ -189,8 +203,7 @@ export function classifyUnsupportedHttpsArticleUrl(value: string): UnsupportedAr
     return { ok: false, error: "Enter an article URL with a path." };
   }
 
-  url.hash = "";
-  url.search = "";
+  stripTrackingSearch(url);
   return {
     ok: true,
     url: url.toString(),
@@ -347,7 +360,7 @@ export function buildHostAdapterPrompt(input: {
     "Each criteria example must pass has_thumbnail. Put a thumbnail the resolver can read in the fixture HTML, or set heroImage to a selector that returns one.",
     "Fetch sample pages without runtime secrets.",
     "Do not read or forward XAI_API_KEY, X_API_BEARER_TOKEN, HA_LONG_LIVED_TOKEN, HOMELAB_FUNCTIONS_TOKEN, HA_URL, DATABASE_URL, PIRATE_RADIO_OIDC_CLIENT_SECRET, PWR_PROFILE_DIR, or PIRATE_RADIO_SERVICE_TOKEN.",
-    "Do not scrape X. X Articles stay on the official Post lookup API.",
+    "Do not add an X parser. X Articles use the Post lookup API, then cloud extract.",
     "Do not add Mozilla Readability as a generic product path.",
   ];
   if (input.sourceUrl) {
