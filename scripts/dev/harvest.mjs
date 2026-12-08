@@ -7,6 +7,7 @@ const dist = (name) => join(repoRoot, "dist", "src", name);
 const assetsDir = process.env.HARVEST_ASSETS_DIR ?? join(repoRoot, "scripts", "dev", "seed-assets");
 const PER_FEED = Number(process.env.HARVEST_PER_FEED ?? 1);
 const MAX_CHARS = Number(process.env.HARVEST_MAX_CHARS ?? 2600);
+const HARVEST_FETCH_TIMEOUT_MS = 30_000;
 const KEEP_CUSTOM = process.env.HARVEST_KEEP_CUSTOM_TEXT !== "0";
 
 export function devStackRefusal(env = process.env) {
@@ -43,7 +44,10 @@ function truncate(text) {
 }
 
 async function fetchHtml(url) {
-  const res = await fetch(url, { headers: { accept: "text/html,application/xhtml+xml", "user-agent": "pirate-radio/0.1" } });
+  const res = await fetch(url, {
+    headers: { accept: "text/html,application/xhtml+xml", "user-agent": "pirate-radio/0.1" },
+    signal: AbortSignal.timeout(HARVEST_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`fetch ${url} -> ${res.status}`);
   return res.text();
 }
