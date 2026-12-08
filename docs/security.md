@@ -20,8 +20,9 @@ Cached article images and alignment JSON are generated runtime artifacts and
 belong under the ignored library/output directory, not in git.
 When `PWR_PROFILE_DIR` points into `/data`, that profile directory contains
 logged-in browser session material and must stay in the ignored runtime volume.
-X Article extraction uses an app-only bearer token against `api.x.com`; it does
-not reuse a user's X account, cookies, or browser profile.
+X Article extraction tries an app-only bearer token against `api.x.com`. It does
+not reuse a user's X account, cookies, or browser profile. When that call does
+not claim the link or fails, cloud extract may open the public page.
 
 ## Network Exposure
 

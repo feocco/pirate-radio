@@ -56,11 +56,12 @@ human submission attribution.
 submissions with status and a preserved username snapshot. The add sheet polls
 this endpoint after a link is queued.
 
-`POST /queue/convert-url` accepts Pirate Wires and Substack `/p/...` URLs plus
-X `/<username>/status/<id>` URLs that contain an X Article. Ordinary X posts are
-rejected during extraction because they do not contain the structured Article
-payload. Other `https` article URLs are accepted as `cloud-extract` when
-`CURSOR_API_KEY` is set. Optional `firstSentence` and `lastSentence` fields pin
+`POST /queue/convert-url` accepts web article URLs. Pirate Wires and Substack
+`/p/...` URLs use their source extractors. X `/<username>/status/<id>` URLs try
+the Post lookup API first. A link the source extractor does not claim, or a
+claim that fails, is accepted as `cloud-extract` when `CURSOR_API_KEY` is set.
+That includes X links that are not status posts, X posts with no Article, known
+hosts without `/p/`, `http` links, and links with no scheme. Optional `firstSentence` and `lastSentence` fields pin
 the extract to inclusive sentence anchors. The queue stays in `processing` while
 the Cloud Agent runs against `feocco/pirate-radio` (no PR), then the existing TTS and ready-notification path
 continues. The service fails closed with a clear error or failure notification

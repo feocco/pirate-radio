@@ -120,8 +120,9 @@ Outputs:
 The extractor keeps the story focused while preserving reader metadata: title,
 optional author, tagline, body blocks, best-effort section titles, and the
 article hero image URL.
-X Articles use the official X Post lookup API and require
-`X_API_BEARER_TOKEN`; the public X page is not scraped.
+X Articles try the official X Post lookup API and require
+`X_API_BEARER_TOKEN`. When that extractor does not claim the link, or the API
+call fails, cloud extract may open the X page and needs `CURSOR_API_KEY`.
 Unsupported `https` article URLs require `CURSOR_API_KEY` and launch a Cursor
 Cloud Agent against `feocco/pirate-radio` that writes artifacts/story.json in that agent's workspace.
 That agent is created with model id `grok-4.7` unless `PIRATE_RADIO_CLOUD_MODEL`

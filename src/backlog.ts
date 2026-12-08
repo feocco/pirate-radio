@@ -173,23 +173,13 @@ export async function validateArticleUrl(
   value: string,
   options: ArticleUrlValidationOptions = {},
 ): Promise<ArticleUrlValidation> {
-  let url: URL;
-  try {
-    url = new URL(value.trim());
-  } catch {
-    return { ok: false, error: "Enter a valid URL." };
-  }
+  const parsed = parseWebUrl(value);
+  if (!parsed) return { ok: false, error: "Enter a valid URL." };
 
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    return { ok: false, error: "Enter a valid URL." };
-  }
-
+  let url = parsed;
   if (url.hostname === "open.substack.com") {
     const resolved = await resolveOpenSubstackUrl(url.toString(), options.resolveUrl);
-    if (!resolved.ok) {
-      return resolved;
-    }
-    url = new URL(resolved.url);
+    if (resolved) url = resolved;
   }
 
   if (isXHostname(url.hostname)) {
@@ -206,23 +196,20 @@ export async function validateArticleUrl(
   }
 
   const source = sourceForUrl(url);
-  if (!source) {
-    return classifyUnsupportedHttpsArticleUrl(url.toString());
+  if (source && isStoryPath(url)) {
+    const canonicalUrl = canonicalArticleUrl(url, source.sourceType);
+    return { ok: true, url: canonicalUrl, slug: slugFromUrl(canonicalUrl), ...source };
   }
 
-  const parts = url.pathname.split("/").filter(Boolean);
-  if (parts[0] !== "p" || !parts[1]) {
-    return {
-      ok: false,
-      error: "Enter an article URL with a /p/story-slug path.",
-    };
-  }
+  return classifyUnsupportedHttpsArticleUrl(url.toString());
+}
 
-  url.hash = "";
-  url.search = "";
-  const slug = slugFromUrl(url.toString());
-  const canonicalUrl = canonicalArticleUrl(url, source.sourceType);
-  return { ok: true, url: canonicalUrl, slug, ...source };
+export function isPirateWiresStoryUrl(url: URL): boolean {
+  return isPirateWiresHostname(url.hostname) && isStoryPath(url);
+}
+
+export function isPublicSubstackStoryUrl(url: URL): boolean {
+  return isPublicSubstackHostname(url.hostname) && isStoryPath(url);
 }
 
 export function validatePirateWiresArticleUrl(value: string): ArticleUrlValidation {
@@ -273,10 +260,32 @@ function titleFromSlug(slug: string): string {
 
 const SUBSTACK_REDIRECT_TIMEOUT_MS = 10_000;
 
+function parseWebUrl(value: string): URL | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const url = tryUrl(trimmed) ?? tryUrl(`https://${trimmed}`);
+  if (!url) return undefined;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+  return url;
+}
+
+function tryUrl(value: string): URL | undefined {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function isStoryPath(url: URL): boolean {
+  const parts = url.pathname.split("/").filter(Boolean);
+  return parts[0] === "p" && Boolean(parts[1]);
+}
+
 async function resolveOpenSubstackUrl(
   url: string,
   resolver?: (url: string) => Promise<string>,
-): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+): Promise<URL | undefined> {
   try {
     const resolved = resolver
       ? await resolver(url)
@@ -284,9 +293,11 @@ async function resolveOpenSubstackUrl(
           redirect: "follow",
           signal: AbortSignal.timeout(SUBSTACK_REDIRECT_TIMEOUT_MS),
         })).url;
-    return { ok: true, url: resolved };
+    const parsed = new URL(resolved);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+    return parsed;
   } catch {
-    return { ok: false, error: "Could not resolve the Substack share URL." };
+    return undefined;
   }
 }
 
@@ -309,19 +320,28 @@ function knownArticleHost(host: string): boolean {
   }
 }
 
+function isPirateWiresHostname(hostname: string): boolean {
+  return hostname === "piratewires.com"
+    || hostname === "www.piratewires.com"
+    || hostname === "piratewires.substack.com";
+}
+
+function isPublicSubstackHostname(hostname: string): boolean {
+  if (isPirateWiresHostname(hostname)) return false;
+  if (hostname === "www.hyperdimensional.co" || hostname === "hyperdimensional.co") return true;
+  return hostname.endsWith(".substack.com");
+}
+
 function sourceForUrl(
   url: URL,
 ): { sourceType: ArticleSourceType; sourceName: string } | undefined {
-  if (url.hostname === "piratewires.com" || url.hostname === "www.piratewires.com") {
-    return { sourceType: "pirate-wires", sourceName: "Pirate Wires" };
-  }
-  if (url.hostname === "piratewires.substack.com") {
+  if (isPirateWiresHostname(url.hostname)) {
     return { sourceType: "pirate-wires", sourceName: "Pirate Wires" };
   }
   if (url.hostname === "www.hyperdimensional.co" || url.hostname === "hyperdimensional.co") {
     return { sourceType: "substack", sourceName: "Hyperdimensional" };
   }
-  if (url.hostname.endsWith(".substack.com")) {
+  if (isPublicSubstackHostname(url.hostname)) {
     return { sourceType: "substack", sourceName: titleFromSlug(url.hostname.split(".")[0] ?? "Substack") };
   }
   return undefined;

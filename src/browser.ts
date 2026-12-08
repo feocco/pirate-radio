@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { validateArticleUrl } from "./backlog.js";
+import { isPirateWiresStoryUrl, isPublicSubstackStoryUrl, validateArticleUrl } from "./backlog.js";
 import {
   extractStoryViaCloud,
   normalizeExtractAnchors,
@@ -8,7 +8,7 @@ import {
 } from "./cloudExtract.js";
 import { extractStoryFromHtml } from "./extractor.js";
 import type { Story } from "./types.js";
-import { extractXArticleFromUrl } from "./xArticle.js";
+import { extractXArticleFromUrl, parseXPostUrl } from "./xArticle.js";
 
 export interface ExtractStoryFromUrlOptions extends CloudExtractAnchors {
   apiKey?: string;
@@ -41,6 +41,11 @@ export async function openLoginBrowser(): Promise<void> {
   console.log(`Login session saved in ${profileDir}.`);
 }
 
+type ExtractClaim =
+  | { status: "claimed-ok"; story: Story }
+  | { status: "claimed-failed" }
+  | { status: "not-mine" };
+
 export async function extractStoryFromUrl(
   url: string,
   options: ExtractStoryFromUrlOptions = {},
@@ -49,41 +54,77 @@ export async function extractStoryFromUrl(
   if (!validation.ok) {
     throw new Error(validation.error);
   }
-  if (validation.sourceType === "substack") {
-    return extractPublicStoryFromUrl(validation.url);
-  }
-  if (validation.sourceType === "x") {
-    return extractXArticleFromUrl(validation.url);
-  }
-  if (validation.sourceType === "cloud-extract") {
-    const parsed = await extractStoryViaCloud(
-      {
-        url: validation.url,
-        ...(normalizeExtractAnchors(options) ? { anchors: normalizeExtractAnchors(options) } : {}),
-      },
-      {
-        ...(options.apiKey ? { apiKey: options.apiKey } : {}),
-        ...(options.createAgent ? { createAgent: options.createAgent } : {}),
-        ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
-      },
-    );
-    if (options.libraryDir) {
-      const { recordCloudHostExtract } = await import("./cloudHosts.js");
-      await recordCloudHostExtract({
-        libraryDir: options.libraryDir,
-        sourceUrl: validation.url,
-        ...(normalizeExtractAnchors(options) ? { anchors: normalizeExtractAnchors(options) } : {}),
-        ...(parsed.selectors ? { selectors: parsed.selectors } : {}),
-      });
-    }
-    return parsed.story;
+  const articleUrl = validation.url;
+
+  for (const extract of [claimXArticle, claimPublicSubstack, claimPirateWires]) {
+    const claim = await extract(articleUrl);
+    if (claim.status === "claimed-ok") return claim.story;
   }
 
+  return finishCloudExtract(articleUrl, options);
+}
+
+async function claimXArticle(url: string): Promise<ExtractClaim> {
+  if (!parseXPostUrl(new URL(url))) return { status: "not-mine" };
+  try {
+    return { status: "claimed-ok", story: await extractXArticleFromUrl(url) };
+  } catch {
+    return { status: "claimed-failed" };
+  }
+}
+
+async function claimPublicSubstack(url: string): Promise<ExtractClaim> {
+  if (!isPublicSubstackStoryUrl(new URL(url))) return { status: "not-mine" };
+  try {
+    return { status: "claimed-ok", story: await extractPublicStoryFromUrl(url) };
+  } catch {
+    return { status: "claimed-failed" };
+  }
+}
+
+async function claimPirateWires(url: string): Promise<ExtractClaim> {
+  if (!isPirateWiresStoryUrl(new URL(url))) return { status: "not-mine" };
+  try {
+    return { status: "claimed-ok", story: await extractPirateWiresStory(url) };
+  } catch (error) {
+    if (error instanceof PirateWiresAuthRequiredError) throw error;
+    return { status: "claimed-failed" };
+  }
+}
+
+async function finishCloudExtract(
+  articleUrl: string,
+  options: ExtractStoryFromUrlOptions,
+): Promise<Story> {
+  const anchors = normalizeExtractAnchors(options);
+  const parsed = await extractStoryViaCloud(
+    {
+      url: articleUrl,
+      ...(anchors ? { anchors } : {}),
+    },
+    {
+      ...(options.apiKey ? { apiKey: options.apiKey } : {}),
+      ...(options.createAgent ? { createAgent: options.createAgent } : {}),
+      ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+    },
+  );
+  if (options.libraryDir) {
+    const { recordCloudHostExtract } = await import("./cloudHosts.js");
+    await recordCloudHostExtract({
+      libraryDir: options.libraryDir,
+      sourceUrl: articleUrl,
+      ...(anchors ? { anchors } : {}),
+      ...(parsed.selectors ? { selectors: parsed.selectors } : {}),
+    });
+  }
+  return parsed.story;
+}
+
+async function extractPirateWiresStory(articleUrl: string): Promise<Story> {
   const context = await chromium.launchPersistentContext(profileDirFromEnv(), {
     headless: process.env.PWR_HEADLESS === "true",
   });
   const page = context.pages()[0] ?? (await context.newPage());
-  const articleUrl = validation.url;
 
   try {
     await page.goto(articleUrl, { waitUntil: "networkidle", timeout: 60_000 });

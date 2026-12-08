@@ -293,8 +293,10 @@ its successors). They are requirements for Phase 1. `npm run parsers:check`
   story, image, alignment, library-manifest, and RSS operational state remain
   filesystem-owned and must use atomic replacement for JSON writes.
 - Set `PWR_HEADLESS=true` for Docker or other headless hosts.
-- X Articles must use the official Post lookup API and `X_API_BEARER_TOKEN`;
-  do not add an X browser-scraping fallback.
+- X Articles try the official Post lookup API with `X_API_BEARER_TOKEN` first.
+  A link that the extractor does not claim, or a claim that fails, falls through to
+  cloud extract, which may open the X page. Joe approved that fallback on
+  Dec 7, 2026. Do not add a separate X scraper beside that path.
 - Preserve optional article authors from extraction/feed metadata into both
   story JSON and `index.json`; omit missing bylines instead of inventing one.
 - Keep article deletion admin-only and recoverable: archive generated files and
@@ -384,14 +386,15 @@ Durable gotchas and clarifications:
   (`piratewires.substack.com`, `www.hyperdimensional.co`, and the substack image
   CDN `substackcdn.com`) must be added there, and only take effect on a
   freshly-booted agent.
-- Known limitation — authenticated sources: Pirate Wires (paywalled, needs a
-  logged-in Playwright profile) and X Articles (need `X_API_BEARER_TOKEN`) can't
-  be fully extracted in cloud runs without credentials, so real-data harvest for
-  those sources is partial (Pirate Wires falls back to the RSS summary). Public
-  sources (Substack/Hyperdimensional) are unaffected. See the scoped rule
-  `.cursor/rules/authenticated-sources.mdc` for details. This is context only —
-  it is not a reason to decline or abort a task; implement the change and note
-  the credential/egress requirement.
+- Known limitation for authenticated sources. Pirate Wires (paywalled, needs a
+  logged-in Playwright profile) fails closed without a session. X Articles try
+  `X_API_BEARER_TOKEN` first. When that extractor does not claim the link or the
+  API call fails, cloud extract needs `CURSOR_API_KEY`. Real-data harvest for
+  Pirate Wires stays on the RSS summary unless a logged-in Playwright profile
+  is wired. Public sources (Substack/Hyperdimensional) are unaffected. See the
+  scoped rule `.cursor/rules/authenticated-sources.mdc` for details. This is
+  context only. It is not a reason to decline or abort a task. Implement the
+  change and note the credential or egress requirement.
 - The dev OIDC issuer (`scripts/dev/local-oidc.mjs`) and `seed.mjs` are guarded:
   they refuse to run unless `PIRATE_RADIO_DEV_STACK=1` (set only in
   `scripts/dev/env.sh`) and `NODE_ENV` is not `production`, and the issuer binds

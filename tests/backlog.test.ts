@@ -253,7 +253,7 @@ describe("backlog", () => {
     await expect(validateArticleUrl("https://mobile.twitter.com/i/article/2076946210397552640?s=19")).resolves.toEqual({
       ok: true,
       url: "https://mobile.twitter.com/i/article/2076946210397552640",
-      slug: "mobile-twitter-com-2076946210397552640",
+      slug: "x-com-2076946210397552640",
       sourceType: "cloud-extract",
       sourceName: "mobile.twitter.com",
     });
@@ -266,8 +266,11 @@ describe("backlog", () => {
       sourceType: "x",
     });
     await expect(validateArticleUrl("https://www.piratewires.com/about")).resolves.toEqual({
-      ok: false,
-      error: "Enter an article URL with a /p/story-slug path.",
+      ok: true,
+      url: "https://www.piratewires.com/about",
+      slug: "piratewires-com-about",
+      sourceType: "cloud-extract",
+      sourceName: "piratewires.com",
     });
   });
 
@@ -472,11 +475,15 @@ describe("backlog", () => {
     });
   });
 
-  test("a Substack redirect past its 10s budget returns the resolve error", async () => {
+  test("a Substack redirect past its 10s budget stays a cloud-extract URL", async () => {
     const timeout = expectTimeoutBudget(10_000, { globalFetch: true });
     await expect(
       validateArticleUrl("https://open.substack.com/pub/hyperdimensional/p/what-should-be-done"),
-    ).resolves.toEqual({ ok: false, error: "Could not resolve the Substack share URL." });
+    ).resolves.toMatchObject({
+      ok: true,
+      sourceType: "cloud-extract",
+      url: "https://open.substack.com/pub/hyperdimensional/p/what-should-be-done",
+    });
     timeout.verify();
   });
 });
