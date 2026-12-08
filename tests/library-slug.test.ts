@@ -94,6 +94,32 @@ describe("library slugs", () => {
     expect(hostScopedSlug(DARIO)).not.toBe(hostScopedSlug(OTHER));
   });
 
+  test("every X host shares one x.com slug, and a slugless record still uses the path key", () => {
+    const articleId = "2076946210397552640";
+    const hosts = [
+      `https://x.com/i/article/${articleId}`,
+      `https://www.x.com/i/article/${articleId}?s=19`,
+      `https://mobile.x.com/i/article/${articleId}`,
+      `https://twitter.com/i/article/${articleId}?t=1`,
+      `https://www.twitter.com/i/article/${articleId}`,
+      `https://mobile.twitter.com/i/article/${articleId}?si=abc`,
+    ];
+    const shared = `x-com-${articleId}`;
+    for (const url of hosts) {
+      expect(hostScopedSlug(url), url).toBe(shared);
+      expect(librarySlugForStory("cloud-extract", { sourceUrl: url, title: "Notes" }), url).toBe(shared);
+    }
+    const stored = articleIdentitySlug({
+      url: hosts[3]!,
+      slug: shared,
+      sourceType: "cloud-extract",
+    });
+    const slugless = articleIdentitySlug({ url: hosts[3]!, sourceType: "cloud-extract" });
+    expect(stored).toBe(shared);
+    expect(slugless).toBe(articleId);
+    expect(slugless).not.toBe(shared);
+  });
+
   test("src no longer derives a library slug from the path alone", () => {
     expect(collectLibrarySlugIssues()).toEqual([]);
   });
