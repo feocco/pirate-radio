@@ -38,6 +38,8 @@ import {
   renderReaderHtml,
   submissionQueueText,
 } from "./reader.js";
+import { renderShareTargetPage, shareIntake, shareResultMessage, type ShareFields } from "./shareTarget.js";
+import { readPwaIcon, webAppManifestBody } from "./webAppManifest.js";
 import { getPirateRadioOpenApiDocument, renderPirateRadioDocsHtml } from "./serviceDocs.js";
 import {
   baselineNewFeeds,
@@ -151,6 +153,7 @@ export class PirateRadioService {
       authenticator: this.authenticator,
     });
     const server = createServer((request, response) => {
+      attachRequestLog(request, response);
       void requestHandler(request, response).catch((error) => {
         console.error("[pirate-radio] request failed", error);
         if (!response.headersSent) json(response, 500, { error: "internal_error" });
@@ -374,6 +377,31 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       json(response, 200, { ok: true });
       return;
     }
+    if (request.method === "GET" && url.pathname === "/manifest.webmanifest") {
+      const body = webAppManifestBody();
+      response.writeHead(200, {
+        "content-type": "application/manifest+json",
+        "cache-control": "no-cache",
+        "content-length": String(Buffer.byteLength(body)),
+      });
+      response.end(body);
+      return;
+    }
+    if (request.method === "GET" && (url.pathname === "/pwa/icon-192.png" || url.pathname === "/pwa/icon-512.png")) {
+      const fileName = url.pathname.endsWith("512.png") ? "icon-512.png" : "icon-192.png";
+      try {
+        const body = await readPwaIcon(fileName);
+        response.writeHead(200, {
+          "content-type": "image/png",
+          "cache-control": "public, max-age=86400",
+          "content-length": String(body.byteLength),
+        });
+        response.end(body);
+      } catch {
+        json(response, 404, { error: "not_found" });
+      }
+      return;
+    }
     if (request.method === "GET" && url.pathname === "/auth/login") {
       const result = await options.authenticator.login(url);
       response.writeHead(302, { location: result.location, "set-cookie": result.transactionCookie, "cache-control": "no-store" });
@@ -405,9 +433,45 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
     }
     const principal = await options.authenticator.authenticate(request.headers.cookie);
     if (!principal) {
+      if (request.method === "GET" && url.pathname === "/share-target") {
+        const returnTo = request.url?.startsWith("/") ? request.url : "/share-target";
+        response.writeHead(302, {
+          location: `/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
+          "cache-control": "no-store",
+        });
+        response.end();
+        return;
+      }
       sendAuthenticationRequired(response, request);
       return;
     }
+    const queuePastedUrl = async (
+      submittedUrl: string,
+      anchors: { firstSentence: string; lastSentence: string } = { firstSentence: "", lastSentence: "" },
+    ) => {
+      const submission = await options.store.createSubmission({
+        type: "url",
+        sourceUrl: submittedUrl,
+        submittedBy: principal.user,
+      });
+      const manifest = await readLibraryManifest(options.config.libraryDir);
+      const state = await getState();
+      const result = await queueBacklogUrlConversion({
+        url: submittedUrl,
+        firstSentence: anchors.firstSentence,
+        lastSentence: anchors.lastSentence,
+        cursorApiKey: options.config.cursorApiKey,
+        manifest,
+        state,
+        statePath: options.config.statePath,
+        processingSlugs,
+        writeState,
+        startConversion: (queuedSlug) => decide(queuedSlug, "accept", submission.id),
+      });
+      if (!result.ok) await options.store.updateSubmission(submission.id, "failed", { error: publicFailureReason(result.error) });
+      if (result.ok && result.status === "converted") await options.store.updateSubmission(submission.id, "succeeded", { slug: result.slug });
+      return result;
+    };
     if (request.method === "GET" && url.pathname === "/auth/me") {
       json(response, 200, publicPrincipal(principal));
       return;
@@ -529,30 +593,36 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       json(response, result.status === "missing" ? 404 : 200, result);
       return;
     }
+    if (request.method === "GET" && url.pathname === "/share-target") {
+      const fields: ShareFields = {
+        title: url.searchParams.get("title") ?? "",
+        text: url.searchParams.get("text") ?? "",
+        url: url.searchParams.get("url") ?? "",
+      };
+      const intake = await shareIntake(fields, request.headers);
+      if (intake.kind === "reject") {
+        shareHtml(response, renderShareTargetPage({ kind: "reject", error: intake.error, fields }));
+        return;
+      }
+      if (intake.kind === "confirm") {
+        shareHtml(response, renderShareTargetPage({ kind: "confirm", url: intake.url }));
+        return;
+      }
+      const result = await queuePastedUrl(intake.url);
+      const message = shareResultMessage(result);
+      shareHtml(response, renderShareTargetPage({ kind: "result", url: intake.url, ...message }));
+      return;
+    }
     if (
       request.method === "POST" &&
       (url.pathname === "/queue/convert-url" || url.pathname === "/backlog/convert-url")
     ) {
       try {
         const body = await readJsonBody(request);
-        const submittedUrl = String(body.url ?? "");
-        const submission = await options.store.createSubmission({ type: "url", sourceUrl: submittedUrl, submittedBy: principal.user });
-        const manifest = await readLibraryManifest(options.config.libraryDir);
-        const state = await getState();
-        const result = await queueBacklogUrlConversion({
-          url: submittedUrl,
+        const result = await queuePastedUrl(String(body.url ?? ""), {
           firstSentence: String(body.firstSentence ?? ""),
           lastSentence: String(body.lastSentence ?? ""),
-          cursorApiKey: options.config.cursorApiKey,
-          manifest,
-          state,
-          statePath: options.config.statePath,
-          processingSlugs,
-          writeState,
-          startConversion: (queuedSlug) => decide(queuedSlug, "accept", submission.id),
         });
-        if (!result.ok) await options.store.updateSubmission(submission.id, "failed", { error: publicFailureReason(result.error) });
-        if (result.ok && result.status === "converted") await options.store.updateSubmission(submission.id, "succeeded", { slug: result.slug });
         json(response, result.ok ? 200 : 400, result);
       } catch {
         json(response, 400, {
@@ -663,6 +733,10 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
         principal.isAdmin,
         options.config.identitySettingsUrl,
       );
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/progress") {
+      json(response, 200, { items: await options.store.listProgress(principal.user.id) });
       return;
     }
     if (request.method === "GET" && url.pathname.startsWith("/progress/")) {
@@ -954,6 +1028,30 @@ export function parseAudioRange(
   return { start, end: Math.min(end, size - 1) };
 }
 
+export function attachRequestLog(request: IncomingMessage, response: ServerResponse): void {
+  const startedAt = Date.now();
+  let logged = false;
+  const log = () => {
+    if (logged) return;
+    logged = true;
+    const route = `${request.method ?? "GET"} ${requestPathname(request.url)}`;
+    const status = response.headersSent ? response.statusCode : 0;
+    console.log(`[pirate-radio] ${JSON.stringify({ route, status, durationMs: Date.now() - startedAt })}`);
+  };
+  response.on("finish", log);
+  response.on("close", log);
+}
+
+function requestPathname(url: string | undefined): string {
+  const raw = url && url.length > 0 ? url : "/";
+  try {
+    return new URL(raw, "http://localhost").pathname;
+  } catch {
+    const query = raw.indexOf("?");
+    return query === -1 ? raw : raw.slice(0, query);
+  }
+}
+
 function json(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(`${JSON.stringify(body)}\n`);
@@ -961,6 +1059,15 @@ function json(response: ServerResponse, status: number, body: unknown): void {
 
 function html(response: ServerResponse, body: string): void {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  response.end(body);
+}
+
+function shareHtml(response: ServerResponse, body: string): void {
+  response.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-frame-options": "DENY",
+  });
   response.end(body);
 }
 

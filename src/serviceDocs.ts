@@ -56,6 +56,45 @@ const pirateRadioOpenApi = {
         },
       },
     },
+    "/manifest.webmanifest": {
+      get: {
+        security: [],
+        tags: ["service"],
+        summary: "Web app manifest for installing the reader",
+        responses: { "200": { description: "App name, icons, and the GET share target. No user data." } },
+      },
+    },
+    "/pwa/icon-192.png": {
+      get: {
+        security: [],
+        tags: ["service"],
+        summary: "192px install icon",
+        responses: { "200": { description: "PNG icon with no user data." } },
+      },
+    },
+    "/pwa/icon-512.png": {
+      get: {
+        security: [],
+        tags: ["service"],
+        summary: "512px install icon",
+        responses: { "200": { description: "PNG icon with no user data." } },
+      },
+    },
+    "/share-target": {
+      get: {
+        tags: ["queue"],
+        summary: "Queue a link shared from the system share sheet",
+        parameters: [
+          { name: "title", in: "query", schema: { type: "string" } },
+          { name: "text", in: "query", schema: { type: "string" } },
+          { name: "url", in: "query", schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Queued the link, or showed it for confirmation when the navigation is cross-site." },
+          "302": { description: "No valid session. Redirects to login with returnTo set to this share URL." },
+        },
+      },
+    },
     "/auth/login": {
       get: {
         security: [],
@@ -263,6 +302,40 @@ const pirateRadioOpenApi = {
           "303": { description: "Article archived and redirected to the library." },
           "403": { description: "The caller is not an administrator or the Origin is invalid." },
           "404": { description: "The article is not present in the library manifest." },
+        },
+      },
+    },
+    "/progress": {
+      get: {
+        tags: ["library"],
+        summary: "List saved playback progress for the signed-in user",
+        responses: {
+          "200": {
+            description: "Playback rows keyed by article slug. A slug with no row has never been started.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["items"],
+                  properties: {
+                    items: {
+                      type: "object",
+                      additionalProperties: {
+                        type: "object",
+                        required: ["positionSeconds", "updatedAt"],
+                        properties: {
+                          positionSeconds: { type: "number" },
+                          durationSeconds: { type: "number" },
+                          updatedAt: { type: "string", format: "date-time" },
+                          completedAt: { type: "string", format: "date-time" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -717,6 +790,10 @@ type EndpointDoc = {
 
 const endpointDocs: EndpointDoc[] = [
   { method: "GET", path: "/health", description: "Health probe used for service monitoring." },
+  { method: "GET", path: "/manifest.webmanifest", description: "Install manifest. No session and no user data." },
+  { method: "GET", path: "/pwa/icon-192.png", description: "192px install icon. No session and no user data." },
+  { method: "GET", path: "/pwa/icon-512.png", description: "512px install icon. No session and no user data." },
+  { method: "GET", path: "/share-target", description: "Queue a link from the system share sheet, or ask before a cross-site write." },
   { method: "GET", path: "/docs", description: "This HTML summary of the public service contract." },
   { method: "GET", path: "/openapi.json", description: "OpenAPI 3.1 JSON for machine-readable route details." },
   { method: "GET", path: "/", description: "Main audio library page for converted articles." },
@@ -725,6 +802,7 @@ const endpointDocs: EndpointDoc[] = [
   { method: "GET", path: "/library.json", description: "Library manifest consumed by the reader UI." },
   { method: "GET", path: "/article/{slug}", description: "Dedicated article page with audio and story text." },
   { method: "POST", path: "/admin/articles/{slug}/delete", description: "Admin-only recoverable article deletion." },
+  { method: "GET", path: "/progress", description: "List saved playback rows for the signed-in user. A missing slug has never been started." },
   { method: "GET", path: "/progress/{slug}", description: "Read saved playback position for one article." },
   { method: "PUT", path: "/progress/{slug}", description: "Persist playback position for one article." },
   { method: "GET", path: "/queue", description: "Redirects to the library. The bottom sheet on that page adds an article." },

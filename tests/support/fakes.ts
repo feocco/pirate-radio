@@ -78,6 +78,12 @@ export class MemoryStore implements PirateRadioStore {
   async progress(userId: string, slug: string): Promise<PlaybackProgress | undefined> {
     return this.progressRows.get(`${userId}:${slug}`);
   }
+  async listProgress(userId: string): Promise<Record<string, PlaybackProgress>> {
+    const prefix = `${userId}:`;
+    return Object.fromEntries(
+      [...this.progressRows].flatMap(([key, value]) => (key.startsWith(prefix) ? [[key.slice(prefix.length), value]] : [])),
+    );
+  }
   async saveProgress(userId: string, slug: string, positionSeconds: number, durationSeconds?: number, ended = false): Promise<PlaybackProgress> {
     const key = `${userId}:${slug}`;
     const prior = this.progressRows.get(key);

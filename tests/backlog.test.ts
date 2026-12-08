@@ -244,8 +244,26 @@ describe("backlog", () => {
       sourceName: "darioamodei.com",
     });
     await expect(validateArticleUrl("https://x.com/demishassabis")).resolves.toEqual({
-      ok: false,
-      error: "Enter an X post URL with a /username/status/id path.",
+      ok: true,
+      url: "https://x.com/demishassabis",
+      slug: "x-com-demishassabis",
+      sourceType: "cloud-extract",
+      sourceName: "x.com",
+    });
+    await expect(validateArticleUrl("https://mobile.twitter.com/i/article/2076946210397552640?s=19")).resolves.toEqual({
+      ok: true,
+      url: "https://mobile.twitter.com/i/article/2076946210397552640",
+      slug: "mobile-twitter-com-2076946210397552640",
+      sourceType: "cloud-extract",
+      sourceName: "mobile.twitter.com",
+    });
+    await expect(
+      validateArticleUrl("https://x.com/illscience/status/2129966778709418122?a=mrqMBcI-0D1qHg4J2bQ&s=19"),
+    ).resolves.toMatchObject({
+      ok: true,
+      url: "https://x.com/illscience/status/2129966778709418122",
+      slug: "2129966778709418122",
+      sourceType: "x",
     });
     await expect(validateArticleUrl("https://www.piratewires.com/about")).resolves.toEqual({
       ok: false,

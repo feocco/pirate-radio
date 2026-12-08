@@ -8,6 +8,7 @@ import {
   serializeMediaPlayerTrackForScript,
 } from "./mediaPlayer.js";
 import { ACCENT, ACCENT_DARK } from "./theme.js";
+import { renderWebAppHead } from "./webAppManifest.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
 const sharedCss = `
@@ -105,8 +106,9 @@ const sharedCss = `
   .item { display: grid; grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: auto auto; gap: 0; padding: 0; border: 1px solid var(--rule-soft); background: var(--paper-raised); overflow: hidden; }
   .thumb { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 190px; object-fit: cover; background: var(--paper-sunken); border: 0; display: block; }
   .item-body { grid-column: 2; grid-row: 1; min-width: 0; padding: var(--space-4); }
-  .item h2 { font-size: var(--text-2xl); font-weight: 800; }
-  .item h2 a { text-decoration: none; }
+  .item h2 { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-2xl); font-weight: 800; }
+  .item h2 a { min-width: 0; text-decoration: none; }
+  .unread-mark { flex: none; width: 8px; height: 8px; margin-top: 0.45em; background: var(--accent); }
   .item h2 a:hover { color: var(--accent); }
   .meta { color: var(--ink-muted); font-size: var(--text-sm); font-weight: 600; margin: var(--space-1) 0 var(--space-2); }
   .tagline { font-size: var(--text-md); line-height: 1.5; color: var(--ink-muted); max-width: 62ch; margin: 0 0 var(--space-3); }
@@ -125,8 +127,20 @@ const sharedCss = `
   .media-player.compact .shk { border: 0; background: transparent; }
   .media-player.compact .shk-player { height: auto; padding: 12px 0 0; background: transparent; box-shadow: none; }
   .media-player.compact .shk-body { height: auto; }
-  .media-player.compact .shk-main { max-width: none; padding: 0; align-items: center; justify-content: center; }
-  .media-player.compact .shk-controls { width: 280px; margin: 0 auto; }
+  .media-player.compact .shk-main { width: 100%; max-width: none; padding: 0; align-items: center; justify-content: center; }
+  /* The same inset on both sides keeps play on the bar's center and leaves
+     the more button clear of the 56px Add button. Shikwasa pins the extra
+     row to this box and reserves 44px, the more button's width, so the row
+     has to take the same inset or its last control lands on that button. */
+  .media-player.compact .shk-controls { --player-edge: max(0px, min(48px, (100% - 232px) / 2)); width: 100%; max-width: none; flex: 1 1 auto; margin: 0; box-sizing: border-box; padding-inline: var(--player-edge); }
+  .media-player.compact .shk-controls_extra { right: var(--player-edge); }
+  .media-player.compact .shk[data-extra] .shk-controls_extra { width: calc(100% - 44px - (2 * var(--player-edge))); }
+  .media-player.compact .shk-controls_basic { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto; align-items: center; }
+  .media-player.compact .shk-btn_speed { grid-column: 1; justify-self: start; }
+  .media-player.compact .shk-btn_backward { grid-column: 3; }
+  .media-player.compact .shk-btn_toggle { grid-column: 4; }
+  .media-player.compact .shk-btn_forward { grid-column: 5; }
+  .media-player.compact .shk-btn_more { grid-column: 7; justify-self: end; }
   .media-player.compact .shk-display { right: 0; }
   .card-player-footer { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--rule-soft); }
   .card-player-footer .actions { margin: 0; white-space: nowrap; }
@@ -157,7 +171,7 @@ const sharedCss = `
   .button:disabled { background: transparent; color: var(--ink-faint); border-color: var(--rule-soft); cursor: default; }
   .badge { display: inline-block; padding: 8px 14px; border: 1px dashed var(--rule-soft); color: var(--ink-muted); font-size: var(--text-sm); font-weight: 700; }
 
-  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-4) auto 0; }
+  .toolbar { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-4) auto 0; }
   .search, .select, .textarea { padding: 9px 11px; border: 1px solid var(--rule-soft); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--text-sm); }
   .search:hover, .select:hover, .textarea:hover { border-color: var(--rule); }
   .search { min-width: min(100%, 320px); }
@@ -200,6 +214,8 @@ const sharedCss = `
   .word.current { background: var(--accent); color: var(--on-accent); }
 
   .empty { padding: var(--space-5) 0; color: var(--ink-muted); font-size: var(--text-lg); }
+  .empty-title { margin: 0; color: var(--ink); font-size: var(--text-xl); font-weight: 800; letter-spacing: -.02em; }
+  .empty-note { margin: var(--space-2) 0 0; }
   .admin-grid { display: grid; gap: 0; margin: var(--space-4) auto var(--space-6); border-top: 2px solid var(--rule); }
   .admin-row { display: grid; grid-template-columns: 190px 1fr; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-soft); align-items: center; }
   .admin-label { font-size: var(--text-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-muted); }
@@ -234,6 +250,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pirate Radio</title>
+  ${renderWebAppHead()}
   ${renderMediaPlayerAssets()}
   <style>${sharedCss}${add.css}</style>
 </head>
@@ -242,6 +259,10 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <section class="toolbar wrap" aria-label="Library controls">
     <select id="source-filter" class="select" aria-label="Filter by source">
       <option value="">All sources</option>
+    </select>
+    <select id="reading-filter" class="select" aria-label="Filter by progress">
+      <option value="">All articles</option>
+      <option value="unread">Unread</option>
     </select>
     <select id="sort-order" class="select" aria-label="Sort library">
       <option value="generated-desc">Newest conversion</option>
@@ -254,9 +275,11 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <script>
     const root = document.getElementById("library");
     const sourceFilter = document.getElementById("source-filter");
+    const readingFilter = document.getElementById("reading-filter");
     const sortOrder = document.getElementById("sort-order");
     let libraryItems = [];
     let libraryPlayers = [];
+    let progressBySlug = {};
 
     function text(value) {
       return value == null ? "" : String(value);
@@ -293,9 +316,31 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       sourceFilter.value = sources.includes(selected) ? selected : "";
     }
 
-    function filterLibraryItems(items) {
+    function isUnread(slug) {
+      return !Object.hasOwn(progressBySlug, slug);
+    }
+
+    function sourceItems(items) {
       const selectedSource = sourceFilter.value;
       return selectedSource ? items.filter((item) => sourceName(item) === selectedSource) : items;
+    }
+
+    function filterLibraryItems(items) {
+      const sourced = sourceItems(items);
+      return readingFilter.value === "unread" ? sourced.filter((item) => isUnread(item.slug)) : sourced;
+    }
+
+    function updateUnreadOption(items) {
+      const option = readingFilter.querySelector('option[value="unread"]');
+      const count = sourceItems(items).filter((item) => isUnread(item.slug)).length;
+      option.textContent = "Unread " + count;
+    }
+
+    function rememberReadingFilter() {
+      const url = new URL(window.location.href);
+      if (readingFilter.value === "unread") url.searchParams.set("unread", "1");
+      else url.searchParams.delete("unread");
+      history.replaceState(null, "", url);
     }
 
     function sortLibraryItems(items) {
@@ -320,11 +365,26 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     function renderLibrary() {
       destroyLibraryPlayers();
       root.textContent = "";
+      updateUnreadOption(libraryItems);
       const visibleItems = sortLibraryItems(filterLibraryItems(libraryItems));
       if (visibleItems.length === 0) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = libraryItems.length === 0 ? "No audio yet." : "No audio for this source yet.";
+        if (libraryItems.length === 0) {
+          empty.textContent = "No audio yet.";
+        } else if (readingFilter.value === "unread" && sourceFilter.value) {
+          empty.textContent = "No unread articles for this source.";
+        } else if (readingFilter.value === "unread") {
+          const title = document.createElement("p");
+          title.className = "empty-title";
+          title.textContent = "No unread articles.";
+          const note = document.createElement("p");
+          note.className = "empty-note";
+          note.textContent = "Every article has been started.";
+          empty.append(title, note);
+        } else {
+          empty.textContent = "No audio for this source yet.";
+        }
         root.append(empty);
         return;
       }
@@ -352,6 +412,13 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const headingLink = document.createElement("a");
       headingLink.href = "/article/" + encodeURIComponent(item.slug);
       headingLink.textContent = item.title;
+      if (isUnread(item.slug)) {
+        const mark = document.createElement("span");
+        mark.className = "unread-mark";
+        mark.setAttribute("aria-hidden", "true");
+        heading.append(mark);
+        headingLink.setAttribute("aria-label", "Unread " + item.title);
+      }
       heading.append(headingLink);
       const meta = document.createElement("div");
       meta.className = "meta";
@@ -385,16 +452,30 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     }
 
     async function loadLibrary() {
-      const response = await fetch("/library.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load library");
-      const manifest = await response.json();
+      const [libraryResponse, progressResponse] = await Promise.all([
+        fetch("/library.json", { cache: "no-store" }),
+        fetch("/progress", { cache: "no-store" }),
+      ]);
+      if (!libraryResponse.ok || !progressResponse.ok) throw new Error("Could not load library");
+      const manifest = await libraryResponse.json();
+      const progress = await progressResponse.json();
       libraryItems = Array.isArray(manifest.items) ? manifest.items : [];
+      const items = progress && progress.items;
+      progressBySlug = items && typeof items === "object" && !Array.isArray(items) ? items : {};
+      applyProgressMap(progressBySlug);
       populateSourceFilter(libraryItems);
       renderLibrary();
     }
 
+    if (new URLSearchParams(window.location.search).get("unread") === "1") readingFilter.value = "unread";
     sourceFilter.addEventListener("change", renderLibrary);
     sortOrder.addEventListener("change", renderLibrary);
+    readingFilter.addEventListener("change", () => {
+      rememberReadingFilter();
+      loadLibrary().catch((error) => {
+        root.textContent = error.message;
+      });
+    });
     loadLibrary().catch((error) => {
       root.textContent = error.message;
     });
@@ -438,6 +519,7 @@ export function renderArticleHtml(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(story.title)} - Pirate Radio</title>
+  ${renderWebAppHead()}
   ${renderMediaPlayerAssets()}
   <style>${sharedCss}</style>
 </head>
@@ -488,6 +570,7 @@ export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: st
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin - Pirate Radio</title>
+  ${renderWebAppHead()}
   <style>${sharedCss}</style>
 </head>
 <body>

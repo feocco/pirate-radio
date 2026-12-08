@@ -1,5 +1,4 @@
 import { cursorCreditExhausted, isCreditExhaustedError } from "./credits.js";
-import { isXHostname } from "./xArticle.js";
 import { sanitizeSlug, slugFromUrl } from "./slug.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
@@ -183,13 +182,6 @@ export function classifyUnsupportedHttpsArticleUrl(value: string): UnsupportedAr
 
   if (url.protocol !== "https:") {
     return { ok: false, error: "Enter an https article URL." };
-  }
-
-  if (isXHostname(url.hostname)) {
-    return {
-      ok: false,
-      error: "Enter an X post URL with a /username/status/id path.",
-    };
   }
 
   const parts = url.pathname.split("/").filter(Boolean);

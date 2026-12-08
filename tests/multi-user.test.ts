@@ -104,9 +104,13 @@ describe("multi-user authorization and progress", () => {
     await fetch(`${runtime.baseUrl}/progress/test`, { method: "PUT", headers: { "content-type": "application/json", origin: runtime.config.publicBaseUrl }, body: JSON.stringify({ positionSeconds: 10, durationSeconds: 100 }) });
     runtime.authenticator.principal = { user: adminUser, isAdmin: true };
     expect((await fetch(`${runtime.baseUrl}/progress/test`)).status).toBe(404);
+    expect(await fetch(`${runtime.baseUrl}/progress`).then((response) => response.json())).toEqual({ items: {} });
     await fetch(`${runtime.baseUrl}/progress/test`, { method: "PUT", headers: { "content-type": "application/json", origin: runtime.config.publicBaseUrl }, body: JSON.stringify({ positionSeconds: 20, durationSeconds: 100 }) });
     expect((await runtime.store.progress(memberUser.id, "test"))?.positionSeconds).toBe(10);
     expect((await runtime.store.progress(adminUser.id, "test"))?.positionSeconds).toBe(20);
+    expect((await fetch(`${runtime.baseUrl}/progress`).then((response) => response.json())).items.test.positionSeconds).toBe(20);
+    runtime.authenticator.principal = { user: memberUser, isAdmin: false };
+    expect((await fetch(`${runtime.baseUrl}/progress`).then((response) => response.json())).items.test.positionSeconds).toBe(10);
   });
 
   test("completes at 95 percent or ended and never clears completion", async () => {

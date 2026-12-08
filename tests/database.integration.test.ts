@@ -28,7 +28,11 @@ integration("Postgres application state", () => {
     expect(completed.completedAt).toBeDefined();
     expect((await database.saveProgress(first.id, "story", 1, 100)).completedAt).toBe(completed.completedAt);
     expect(await database.progress(second.id, "story")).toBeUndefined();
+    expect(Object.keys(await database.listProgress(first.id))).toEqual(["story"]);
+    expect(await database.listProgress(second.id)).toEqual({});
     expect((await database.saveProgress(second.id, "ended", 1, 100, true)).completedAt).toBeDefined();
+    expect(Object.keys(await database.listProgress(second.id))).toEqual(["ended"]);
+    expect((await database.listProgress(first.id)).story.positionSeconds).toBe(1);
   });
 
   test("imports exactly 12 legacy rows once and exports a rollback-compatible round trip", async () => {
