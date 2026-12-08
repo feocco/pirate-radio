@@ -91,6 +91,7 @@ export interface PirateRadioStore {
   sessionUser(tokenHash: string): Promise<ApplicationUser | undefined>;
   revokeSession(tokenHash: string): Promise<void>;
   progress(userId: string, slug: string): Promise<PlaybackProgress | undefined>;
+  listProgress(userId: string): Promise<Record<string, PlaybackProgress>>;
   saveProgress(userId: string, slug: string, positionSeconds: number, durationSeconds?: number, ended?: boolean): Promise<PlaybackProgress>;
   completedUsers(slug: string): Promise<ApplicationUser[]>;
   createSubmission(input: CreateSubmissionInput): Promise<Submission>;
@@ -187,6 +188,11 @@ export class PirateRadioDatabase implements PirateRadioStore {
   async progress(userId: string, slug: string): Promise<PlaybackProgress | undefined> {
     const result = await this.pool.query("SELECT * FROM playback_progress WHERE user_id = $1 AND slug = $2", [userId, slug]);
     return result.rowCount ? mapProgress(result.rows[0]) : undefined;
+  }
+
+  async listProgress(userId: string): Promise<Record<string, PlaybackProgress>> {
+    const result = await this.pool.query("SELECT * FROM playback_progress WHERE user_id = $1 ORDER BY slug", [userId]);
+    return Object.fromEntries(result.rows.map((row) => [String(row.slug), mapProgress(row)]));
   }
 
   async saveProgress(userId: string, slug: string, positionSeconds: number, durationSeconds?: number, ended = false): Promise<PlaybackProgress> {

@@ -56,7 +56,7 @@ describe("cloud extract contract", () => {
     });
   });
 
-  test("rejects http, bare hosts, and X URLs from the unsupported-host classifier", () => {
+  test("rejects http and bare hosts from the unsupported-host classifier", () => {
     expect(classifyUnsupportedHttpsArticleUrl("http://darioamodei.com/post/we-must-pace-the-frontier")).toEqual({
       ok: false,
       error: "Enter an https article URL.",
@@ -66,8 +66,18 @@ describe("cloud extract contract", () => {
       error: "Enter an article URL with a path.",
     });
     expect(classifyUnsupportedHttpsArticleUrl("https://x.com/demishassabis")).toEqual({
-      ok: false,
-      error: "Enter an X post URL with a /username/status/id path.",
+      ok: true,
+      url: "https://x.com/demishassabis",
+      slug: "x-com-demishassabis",
+      sourceType: "cloud-extract",
+      sourceName: "x.com",
+    });
+    expect(classifyUnsupportedHttpsArticleUrl("https://twitter.com/i/article/2076946210397552640?t=1")).toEqual({
+      ok: true,
+      url: "https://twitter.com/i/article/2076946210397552640",
+      slug: "twitter-com-2076946210397552640",
+      sourceType: "cloud-extract",
+      sourceName: "twitter.com",
     });
     expect(classifyUnsupportedHttpsArticleUrl("not a url")).toEqual({
       ok: false,

@@ -194,19 +194,15 @@ export async function validateArticleUrl(
 
   if (isXHostname(url.hostname)) {
     const xPost = parseXPostUrl(url);
-    if (!xPost) {
+    if (xPost) {
       return {
-        ok: false,
-        error: "Enter an X post URL with a /username/status/id path.",
+        ok: true,
+        url: xPost.canonicalUrl,
+        slug: xPost.postId,
+        sourceType: "x",
+        sourceName: "X",
       };
     }
-    return {
-      ok: true,
-      url: xPost.canonicalUrl,
-      slug: xPost.postId,
-      sourceType: "x",
-      sourceName: "X",
-    };
   }
 
   const source = sourceForUrl(url);

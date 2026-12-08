@@ -10,6 +10,7 @@ COPY .cursor/skills/verify-pirate-radio/verify.sh .cursor/skills/verify-pirate-r
 COPY scripts/dev/*.sh ./scripts/dev/
 COPY scripts/dev/seed.mjs scripts/dev/harvest.mjs scripts/dev/harvest.d.mts scripts/dev/local-oidc.mjs ./scripts/dev/
 COPY scripts/dev/seed-assets/audio ./scripts/dev/seed-assets/audio
+COPY scripts/dev/seed-assets/images ./scripts/dev/seed-assets/images
 COPY scripts/parsers ./scripts/parsers
 COPY scripts/ci ./scripts/ci
 RUN npm test && npm run build
