@@ -745,7 +745,7 @@ const pirateRadioOpenApi = {
         ],
         responses: {
           "200": {
-            description: "The cached image file.",
+            description: "The cached image file. A name ending in .card.webp is the resized library-card image.",
             content: {
               "image/png": { schema: { type: "string", format: "binary" } },
               "image/jpeg": { schema: { type: "string", format: "binary" } },
@@ -811,7 +811,7 @@ const endpointDocs: EndpointDoc[] = [
   { method: "POST", path: "/queue/convert-url", description: "Queue conversion for a pasted article URL." },
   { method: "POST", path: "/queue/convert-text", description: "Queue conversion for pasted custom text." },
   { method: "GET, HEAD", path: "/audio/{filename}", description: "Serve generated MP3 audio with range support." },
-  { method: "GET", path: "/images/{filename}", description: "Serve cached article art from the local library." },
+  { method: "GET", path: "/images/{filename}", description: "Serve cached article art. A name ending in .card.webp is the resized library-card image." },
   { method: "GET", path: "/alignment/{filename}", description: "Serve optional word-alignment JSON when available." },
   { method: "GET", path: "/vendor/shikwasa/shikwasa.iife.js", description: "Authenticated Shikwasa player script." },
   { method: "GET", path: "/vendor/shikwasa/style.css", description: "Authenticated Shikwasa stylesheet." },

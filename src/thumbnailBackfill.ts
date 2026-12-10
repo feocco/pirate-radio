@@ -64,6 +64,8 @@ export async function backfillThumbnails(input: {
         imageUrl: thumbnail.imageUrl,
         imageOrigin: thumbnail.origin,
         imageGenerated: thumbnail.generated,
+        imageWidth: thumbnail.cardWidth,
+        imageHeight: thumbnail.cardHeight,
         estimatedCostUsd: thumbnail.estimatedCostUsd,
       });
       await writeStoryThumbnail(item.jsonPath, thumbnail);

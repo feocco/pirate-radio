@@ -126,13 +126,14 @@ export async function handleArticleDecision(
   const textPath = join(textDir, `${slug}.txt`);
   const jsonPath = join(storyDir, `${slug}.json`);
   const audioPath = join(audioDir, `${slug}.mp3`);
-  const imageCostUsd = await storeStoryThumbnail(story, {
+  const placed = await storeStoryThumbnail(story, {
     libraryDir: input.libraryDir,
     slug,
     summary: story.tagline || article.description,
     extraUrls: [article.heroImageOriginalUrl],
     generate: input.generateThumbnail,
   });
+  const imageCostUsd = placed.costUsd;
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
   await writeJsonAtomic(jsonPath, story);
@@ -164,10 +165,7 @@ export async function handleArticleDecision(
     audioPath: ttsResult.outputPath,
     jsonPath,
     textPath,
-    imagePath: story.heroImagePath,
-    imageUrl: story.heroImageUrl,
-    imageOrigin: story.imageOrigin,
-    ...(story.imageGenerated ? { imageGenerated: true } : {}),
+    ...libraryImageFields(story, placed),
     alignmentPath: alignment?.alignmentPath,
     alignmentUrl: alignment?.alignmentUrl,
     hasAlignment: Boolean(alignment),
@@ -211,11 +209,12 @@ export async function createCustomTextAudio(
   const textPath = join(textDir, `${slug}.txt`);
   const jsonPath = join(storyDir, `${slug}.json`);
   const audioPath = join(audioDir, `${slug}.mp3`);
-  const imageCostUsd = await storeStoryThumbnail(story, {
+  const placed = await storeStoryThumbnail(story, {
     libraryDir: input.libraryDir,
     slug,
     generate: input.generateThumbnail,
   });
+  const imageCostUsd = placed.costUsd;
 
   await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
   await writeJsonAtomic(jsonPath, story);
@@ -240,10 +239,7 @@ export async function createCustomTextAudio(
     audioPath: ttsResult.outputPath,
     jsonPath,
     textPath,
-    imagePath: story.heroImagePath,
-    imageUrl: story.heroImageUrl,
-    imageOrigin: story.imageOrigin,
-    ...(story.imageGenerated ? { imageGenerated: true } : {}),
+    ...libraryImageFields(story, placed),
     alignmentPath: alignment?.alignmentPath,
     alignmentUrl: alignment?.alignmentUrl,
     hasAlignment: Boolean(alignment),
@@ -288,6 +284,8 @@ export async function refreshLibraryArticle(
   story.author = normalizedAuthor(story.author) ?? normalizedAuthor(item.author);
   const slug = item.slug;
   let imageCostUsd = 0;
+  let imageWidth = item.imageWidth;
+  let imageHeight = item.imageHeight;
   if (input.cacheImage) {
     const cachedImage = await input.cacheImage({
       libraryDir: input.libraryDir,
@@ -297,6 +295,8 @@ export async function refreshLibraryArticle(
     if (cachedImage) {
       story.heroImagePath = cachedImage.imagePath;
       story.heroImageUrl = cachedImage.imageUrl;
+      imageWidth = cachedImage.imageWidth;
+      imageHeight = cachedImage.imageHeight;
     } else {
       story.heroImagePath = item.imagePath;
       story.heroImageUrl = item.imageUrl;
@@ -304,12 +304,15 @@ export async function refreshLibraryArticle(
       if (item.imageGenerated) story.imageGenerated = true;
     }
   } else {
-    imageCostUsd = await storeStoryThumbnail(story, {
+    const placed = await storeStoryThumbnail(story, {
       libraryDir: input.libraryDir,
       slug,
       summary: story.tagline || item.tagline,
       generate: input.generateThumbnail,
     });
+    imageCostUsd = placed.costUsd;
+    imageWidth = placed.imageWidth;
+    imageHeight = placed.imageHeight;
   }
 
   await mkdir(join(input.libraryDir, "text"), { recursive: true });
@@ -344,10 +347,7 @@ export async function refreshLibraryArticle(
     audioPath,
     jsonPath: item.jsonPath,
     textPath: item.textPath,
-    imagePath: story.heroImagePath,
-    imageUrl: story.heroImageUrl,
-    imageOrigin: story.imageOrigin,
-    ...(story.imageGenerated ? { imageGenerated: true } : {}),
+    ...libraryImageFields(story, { imageWidth, imageHeight }),
     alignmentPath: item.alignmentPath,
     alignmentUrl: item.alignmentUrl,
     hasAlignment: item.hasAlignment,
@@ -426,6 +426,28 @@ function librarySlugForArticle(article: PirateArticle, story: Story): string {
   return librarySlugForStory(article.sourceType, story, article.slug);
 }
 
+function libraryImageFields(
+  story: Story,
+  size: { imageWidth?: number; imageHeight?: number },
+): {
+  imagePath?: string;
+  imageUrl?: string;
+  imageOrigin?: Story["imageOrigin"];
+  imageGenerated?: true;
+  imageWidth?: number;
+  imageHeight?: number;
+} {
+  return {
+    imagePath: story.heroImagePath,
+    imageUrl: story.heroImageUrl,
+    imageOrigin: story.imageOrigin,
+    ...(story.imageGenerated ? { imageGenerated: true } : {}),
+    ...(size.imageWidth && size.imageHeight
+      ? { imageWidth: size.imageWidth, imageHeight: size.imageHeight }
+      : {}),
+  };
+}
+
 async function storeStoryThumbnail(
   story: Story,
   input: {
@@ -435,7 +457,7 @@ async function storeStoryThumbnail(
     extraUrls?: Array<string | undefined>;
     generate?: (prompt: string) => Promise<GeneratedThumbnail>;
   },
-): Promise<number> {
+): Promise<{ costUsd: number; imageWidth?: number; imageHeight?: number }> {
   const stored = await ensureArticleThumbnail({
     pageUrl: story.sourceUrl,
     title: story.title,
@@ -450,9 +472,13 @@ async function storeStoryThumbnail(
     generate: input.generate,
     canGenerate: Boolean(input.generate),
   });
-  if (!stored.thumbnail) return 0;
+  if (!stored.thumbnail) return { costUsd: 0 };
   applyThumbnail(story, stored.thumbnail);
-  return stored.thumbnail.generated ? stored.thumbnail.estimatedCostUsd ?? 0 : 0;
+  return {
+    costUsd: stored.thumbnail.generated ? stored.thumbnail.estimatedCostUsd ?? 0 : 0,
+    imageWidth: stored.thumbnail.cardWidth,
+    imageHeight: stored.thumbnail.cardHeight,
+  };
 }
 
 function applyThumbnail(story: Story, stored: StoredThumbnail): void {

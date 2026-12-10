@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, stat, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { writeJsonAtomic } from "./atomicWrite.js";
+import { libraryCardImageUrl } from "./cardImage.js";
 import { parseFile } from "music-metadata";
 import type { ThumbnailOrigin } from "./types.js";
 
@@ -20,6 +21,8 @@ export interface LibraryItem {
   textPath: string;
   imagePath?: string;
   imageUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   imageOrigin?: ThumbnailOrigin;
   imageGenerated?: boolean;
   alignmentPath?: string;
@@ -87,6 +90,8 @@ export async function updateLibraryThumbnail(
     imageUrl: string;
     imageOrigin: ThumbnailOrigin;
     imageGenerated: boolean;
+    imageWidth?: number;
+    imageHeight?: number;
     estimatedCostUsd?: number;
   },
 ): Promise<LibraryItem | undefined> {
@@ -103,6 +108,10 @@ export async function updateLibraryThumbnail(
     };
     if (thumbnail.imageGenerated) next.imageGenerated = true;
     else delete next.imageGenerated;
+    if (thumbnail.imageWidth && thumbnail.imageHeight) {
+      next.imageWidth = thumbnail.imageWidth;
+      next.imageHeight = thumbnail.imageHeight;
+    }
     if (thumbnail.estimatedCostUsd && thumbnail.estimatedCostUsd > 0) {
       next.estimatedCostUsd = (current.estimatedCostUsd ?? 0) + thumbnail.estimatedCostUsd;
     }
@@ -186,6 +195,7 @@ async function archiveLibraryItemLocked(
     item.jsonPath,
     item.textPath,
     item.imagePath,
+    libraryCardPath(item),
     item.alignmentPath,
   ].filter((value): value is string => Boolean(value)))];
   const archivedFiles: string[] = [];
@@ -277,6 +287,13 @@ async function durationFromAudio(audioPath: string): Promise<number | undefined>
   } catch {
     return undefined;
   }
+}
+
+function libraryCardPath(item: LibraryItem): string | undefined {
+  if (!item.imagePath || !item.imageUrl) return undefined;
+  const cardUrl = libraryCardImageUrl(item.imageUrl);
+  if (!cardUrl.startsWith("/images/")) return undefined;
+  return join(dirname(item.imagePath), basename(cardUrl));
 }
 
 function libraryRelativePath(libraryRoot: string, path: string): string {

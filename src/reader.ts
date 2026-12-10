@@ -1,4 +1,5 @@
 import { addArticleParts } from "./addArticle.js";
+import { libraryCardImageUrl, libraryCardImageUrlScript } from "./cardImage.js";
 import type { LibraryItem } from "./library.js";
 import type { ApplicationUser, Submission } from "./identity.js";
 import {
@@ -299,6 +300,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       return typeof value === "string" && value.indexOf("/images/") === 0 ? value : "";
     }
 
+    ${libraryCardImageUrlScript}
+
     function populateSourceFilter(items) {
       const selected = sourceFilter.value;
       const sources = Array.from(new Set(items.map(sourceName))).sort((left, right) => left.localeCompare(right));
@@ -397,13 +400,20 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const section = document.createElement("section");
       section.className = "item";
 
-      const src = localImageUrl(item.imageUrl);
+      const storedSrc = localImageUrl(item.imageUrl);
+      const src = storedSrc ? (libraryCardImageUrl(storedSrc) || storedSrc) : "";
       const image = src ? document.createElement("img") : null;
       if (image) {
         image.className = "thumb";
         image.alt = "";
         image.loading = "lazy";
         image.src = src;
+        const cardWidth = Number(item.imageWidth);
+        const cardHeight = Number(item.imageHeight);
+        if (cardWidth > 0 && cardHeight > 0) {
+          image.width = cardWidth;
+          image.height = cardHeight;
+        }
       }
 
       const content = document.createElement("div");
@@ -439,7 +449,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       downloadLink.textContent = "Download MP3";
       const playerHost = document.createElement("div");
       playerHost.className = "media-player compact";
-      libraryPlayers.push(mountMediaPlayer(playerHost, mediaPlayerTrack(item), "library"));
+      const cardItem = Object.assign({}, item, { imageUrl: src || item.imageUrl });
+      libraryPlayers.push(mountMediaPlayer(playerHost, mediaPlayerTrack(cardItem), "library"));
       const footer = document.createElement("div");
       footer.className = "card-player-footer";
       actions.append(readLink, downloadLink);
@@ -513,6 +524,7 @@ export function renderArticleHtml(
     ? story.contentBlocks
     : story.text.split(/\n{2,}/).filter(Boolean).map((text) => ({ type: "paragraph", text }) as StoryContentBlock);
   const heroSrc = libraryImageSrc(story.heroImageUrl) ?? libraryImageSrc(item.imageUrl);
+  const playerItem = playerItemFor(item);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -554,7 +566,7 @@ export function renderArticleHtml(
     ${renderMediaPlayerClient(identity.user?.id)}
     const { audio } = mountMediaPlayer(
       document.getElementById("article-player"),
-      ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(item))},
+      ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(playerItem))},
       "article",
     );
     ${item.hasAlignment && item.alignmentUrl ? renderAlignmentScript(item.alignmentUrl) : ""}
@@ -733,6 +745,12 @@ function escapeHtml(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function playerItemFor(item: LibraryItem): LibraryItem {
+  const cardUrl = item.imageUrl ? libraryCardImageUrl(item.imageUrl) : "";
+  if (!cardUrl) return item;
+  return { ...item, imageUrl: cardUrl };
 }
 
 function libraryImageSrc(url: string | undefined): string | undefined {

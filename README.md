@@ -139,6 +139,7 @@ npm run cli -- propose-adapter "https://darioamodei.com/post/we-must-pace-the-fr
 ```
 
 Every library card stores its picture under the library `images/` directory.
+The card view loads a resized WebP beside that file. The stored picture stays for the article page.
 A page with no picture uses the same xAI client as speech. `backfill-thumbnails`
 fills articles that do not have one. `--dry-run` prints `skipped`, `found`,
 `generated`, `failed`, and `deferred` counts and does not write files or call
