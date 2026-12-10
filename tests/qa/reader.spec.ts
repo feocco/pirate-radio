@@ -74,18 +74,25 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
   const card = page.locator(".item", { hasText: TITLE });
   await expect(card.locator(".shk-btn_toggle")).toBeVisible();
   const thumb = card.locator("img.thumb");
-  await expect(thumb).toHaveAttribute("src", new RegExp(`^/images/${slug}\\.webp$`));
+  await expect(thumb).toHaveAttribute("src", new RegExp(`^/images/${slug}\\.card\\.webp$`));
+  await expect(thumb).toHaveAttribute("loading", "lazy");
+  await expect(thumb).toHaveAttribute("width", "600");
+  await expect(thumb).toHaveAttribute("height", "375");
   await expect(page.locator(".thumb.placeholder")).toHaveCount(0);
   expect(await page.locator(".item img.thumb").count()).toBe(await page.locator(".item").count());
   const imageResponse = await page.request.get(`${stack.baseUrl}${await thumb.getAttribute("src")}`);
   expect(imageResponse.status()).toBe(200);
   expect(imageResponse.headers()["content-type"]).toContain("image/webp");
+  expect(imageResponse.headers()["cache-control"]).toContain("max-age=604800");
+  expect((await imageResponse.body()).byteLength).toBeLessThan(100_000);
   const library = (await (await page.request.get(`${stack.baseUrl}/library.json`)).json()) as {
-    items: Array<{ slug?: string; imageUrl?: string; imageOrigin?: string }>;
+    items: Array<{ slug?: string; imageUrl?: string; imageOrigin?: string; imageWidth?: number; imageHeight?: number }>;
   };
   expect(library.items.find((item) => item.slug === slug)).toMatchObject({
     imageUrl: `/images/${slug}.webp`,
     imageOrigin: "og",
+    imageWidth: 600,
+    imageHeight: 375,
   });
 
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -127,12 +134,14 @@ test("a submitted fixture URL is processed and the reader renders title, text, a
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: test.info().outputPath("reader-library.png"), fullPage: true });
 
   const audioResponse = page.waitForResponse((response) => new URL(response.url()).pathname === `/audio/${slug}.mp3`);
   await card.locator(`a.readlink[href="/article/${slug}"]`).click();
   await expect(page).toHaveURL(`${stack.baseUrl}/article/${slug}`);
 
   await expect(page.locator(".article-hero h1")).toHaveText(TITLE);
+  await expect(page.locator(".hero-image")).toHaveAttribute("src", `/images/${slug}.webp`);
   const body = page.locator("#story-body");
   await expect(body).toContainText(FIRST_PARAGRAPH);
   await expect(body).toContainText(LAST_PARAGRAPH);

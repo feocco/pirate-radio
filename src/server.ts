@@ -22,7 +22,9 @@ import { validateIdentityConfig, type PirateRadioConfig } from "./config.js";
 import { PirateRadioDatabase, type PirateRadioStore } from "./database.js";
 import { HomeAssistantActionListener } from "./haActions.js";
 import type { SubmissionStatus } from "./identity.js";
+import { LIBRARY_CARD_CACHE_CONTROL, libraryCardStem } from "./cardImage.js";
 import { archiveLibraryItem, backfillLibraryDurations, readLibraryManifest } from "./library.js";
+import { ensureLibraryCard } from "./thumbnails.js";
 import {
   buildArticleFailureNotification,
   buildArticleNotification,
@@ -772,12 +774,30 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       return;
     }
     if (request.method === "GET" && url.pathname.startsWith("/images/")) {
+      const imagePathname = decodeURIComponent(url.pathname);
+      const filename = basename(imagePathname);
+      if (libraryCardStem(filename)) {
+        const card = await ensureLibraryCard(options.config.libraryDir, filename);
+        if (!card) {
+          json(response, 404, { error: "asset_not_found" });
+          return;
+        }
+        await streamLibraryAsset(
+          response,
+          options.config.libraryDir,
+          "images",
+          imagePathname,
+          "image/webp",
+          LIBRARY_CARD_CACHE_CONTROL,
+        );
+        return;
+      }
       await streamLibraryAsset(
         response,
         options.config.libraryDir,
         "images",
-        decodeURIComponent(url.pathname),
-        contentTypeForAsset(basename(url.pathname)),
+        imagePathname,
+        contentTypeForAsset(filename),
       );
       return;
     }
@@ -966,6 +986,7 @@ async function streamLibraryAsset(
   directory: "images" | "alignment",
   pathname: string,
   contentType: string,
+  cacheControl?: string,
 ): Promise<void> {
   const filename = basename(pathname);
   const filePath = resolve(join(libraryDir, directory, filename));
@@ -984,6 +1005,7 @@ async function streamLibraryAsset(
   response.writeHead(200, {
     "content-type": contentType,
     "content-length": String(size),
+    ...(cacheControl ? { "cache-control": cacheControl } : {}),
   });
   createReadStream(filePath).pipe(response);
 }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { libraryCardImageUrl, libraryCardImageUrlScript } from "../src/cardImage.js";
 import {
   renderAdminHtml,
   renderArticleHtml,
@@ -128,7 +129,7 @@ describe("reader page", () => {
     expect(html).toContain(".media-player.compact .shk-btn_toggle { grid-column: 4; }");
     expect(html).not.toContain("margin-left: 0; margin-right: auto");
     expect(html).toContain(".card-player-footer { grid-column: 1 / -1;");
-    expect(html).toContain('libraryPlayers.push(mountMediaPlayer(playerHost, mediaPlayerTrack(item), "library"))');
+    expect(html).toContain('libraryPlayers.push(mountMediaPlayer(playerHost, mediaPlayerTrack(cardItem), "library"))');
     expect(html).toContain("destroyLibraryPlayers()");
     expect(html).toContain("mounted.destroy()");
     expect(html).toContain('item.author ? "By " + item.author : ""');
@@ -163,7 +164,16 @@ describe("reader page", () => {
     expect(articleHtml).toContain('"sourceName":"Unknown Source"');
     expect(articleHtml).toContain('"audioUrl":"/audio/test-story.mp3"');
     expect(articleHtml).toMatch(/mountMediaPlayer\(\s*document\.getElementById\("article-player"\),\s*\{[^\n]*\},\s*"article",\s*\)/);
-    expect(libraryHtml).toContain('mediaPlayerTrack(item), "library")');
+    expect(libraryHtml).toContain('mediaPlayerTrack(cardItem), "library")');
+    expect(libraryHtml).toContain('image.loading = "lazy"');
+    expect(libraryHtml).toContain("image.width = cardWidth");
+    expect(libraryHtml).toContain("image.height = cardHeight");
+    const cardUrl = new Function(`return (${libraryCardImageUrlScript})`)();
+    expect(cardUrl("/images/busy-harbor.jpg")).toBe("/images/busy-harbor.card.webp");
+    expect(cardUrl("/images/../secret.jpg")).toBe("");
+    expect(cardUrl("https://evil.example/cover.jpg")).toBe("");
+    expect(libraryCardImageUrl("/images/busy-harbor.jpg")).toBe("/images/busy-harbor.card.webp");
+    expect(libraryHtml).toContain(libraryCardImageUrlScript);
     expect(articleHtml).toContain('<link rel="manifest" href="/manifest.webmanifest">');
   });
 
@@ -229,7 +239,7 @@ describe("reader page", () => {
     expect(html).toContain("mounted.destroy()");
     expect(html).toContain("libraryPlayers = []");
     expect(html).toContain("destroyLibraryPlayers();\n      root.textContent = \"\"");
-    expect(html).toContain('libraryPlayers.push(mountMediaPlayer(playerHost, mediaPlayerTrack(item), "library"))');
+    expect(html).toContain('libraryPlayers.push(mountMediaPlayer(playerHost, mediaPlayerTrack(cardItem), "library"))');
     expect(html).toContain("if (typeof player.initMediaSession === \"function\") player.initMediaSession()");
     expect(html).toContain("clearTimeout(progressTimers.get(track.slug))");
     expect(html).toContain("progressTimers.delete(track.slug)");

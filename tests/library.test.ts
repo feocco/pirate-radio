@@ -119,6 +119,7 @@ describe("library manifest", () => {
       writeFile(paths.story, JSON.stringify({ title: "Delete Me" })),
       writeFile(paths.text, "article text"),
       writeFile(paths.image, "image"),
+      writeFile(join(tempDir, "images", `${slug}.card.webp`), "card"),
     ]);
     await appendLibraryItem(tempDir, {
       slug,
@@ -141,7 +142,10 @@ describe("library manifest", () => {
     expect(archived?.deletedByUsername).toBe("admin");
     expect((await readLibraryManifest(tempDir)).items).toHaveLength(0);
     await expect(readFile(paths.audio)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(paths.image)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(join(tempDir, "images", `${slug}.card.webp`))).rejects.toMatchObject({ code: "ENOENT" });
     await expect(readFile(join(archived!.archiveDir, "audio", `${slug}.mp3`), "utf8")).resolves.toBe("audio");
+    await expect(readFile(join(archived!.archiveDir, "images", `${slug}.card.webp`), "utf8")).resolves.toBe("card");
     const deletion = JSON.parse(await readFile(join(archived!.archiveDir, "deletion.json"), "utf8"));
     const priorManifest = JSON.parse(await readFile(join(archived!.archiveDir, "manifest-before.json"), "utf8"));
     expect(deletion).toMatchObject({ deletedByUsername: "admin", item: { slug } });
