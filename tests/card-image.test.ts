@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/p
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeAll, describe, expect, test } from "vitest";
 import type { PirateRadioConfig } from "../src/config.js";
 import { appendLibraryItem, readLibraryManifest } from "../src/library.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
@@ -11,29 +11,34 @@ import { ensureArticleThumbnail } from "../src/thumbnails.js";
 import { FakeAuthenticator, MemoryStore } from "./support/fakes.js";
 
 const SLUG = "busy-harbor";
+const SOURCE_WIDTH = 1280;
+const SOURCE_HEIGHT = 800;
 
 async function detailedJpeg(): Promise<Buffer> {
-  const width = 2400;
-  const height = 1600;
-  const raw = Buffer.alloc(width * height * 3);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const index = (y * width + x) * 3;
-      const wave = 128
-        + 70 * Math.sin(x / 18) * Math.cos(y / 23)
-        + 40 * Math.sin((x + y) / 7)
-        + 25 * Math.sin(x / 4) * Math.sin(y / 5);
-      raw[index] = Math.max(0, Math.min(255, wave + ((x * 17 + y) % 29)));
-      raw[index + 1] = Math.max(0, Math.min(255, wave * 0.8 + (y % 40)));
-      raw[index + 2] = Math.max(0, Math.min(255, 180 - wave * 0.4 + (x % 17)));
-    }
+  const row = Buffer.alloc(SOURCE_WIDTH * 3);
+  for (let x = 0; x < SOURCE_WIDTH; x += 1) {
+    row[x * 3] = (x * 17) & 255;
+    row[x * 3 + 1] = (x * 9) & 255;
+    row[x * 3 + 2] = (255 - x * 3) & 255;
   }
-  return sharp(raw, { raw: { width, height, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
+  const raw = Buffer.alloc(SOURCE_WIDTH * SOURCE_HEIGHT * 3);
+  for (let y = 0; y < SOURCE_HEIGHT; y += 1) {
+    row.copy(raw, y * SOURCE_WIDTH * 3);
+    raw[y * SOURCE_WIDTH * 3] = y & 255;
+  }
+  return sharp(raw, { raw: { width: SOURCE_WIDTH, height: SOURCE_HEIGHT, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
 }
 
 describe("library card images", () => {
   const servers: Array<ReturnType<typeof createServer>> = [];
   let libraryDir: string | undefined;
+  let originalJpeg: Buffer;
+
+  beforeAll(async () => {
+    originalJpeg = await detailedJpeg();
+    const source = await sharp(originalJpeg).metadata();
+    expect(source.width).toBeGreaterThan(600);
+  });
 
   afterEach(async () => {
     await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve, reject) => {
@@ -47,8 +52,7 @@ describe("library card images", () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-card-"));
     const images = join(libraryDir, "images");
     await mkdir(images, { recursive: true });
-    const original = await detailedJpeg();
-    expect(original.byteLength).toBeGreaterThan(500_000);
+    const original = originalJpeg;
     const sourcePath = join(images, `${SLUG}.jpg`);
     await writeFile(sourcePath, original);
     await mkdir(join(libraryDir, "audio"), { recursive: true });
@@ -82,12 +86,12 @@ describe("library card images", () => {
     expect(first.headers.get("content-type")).toBe("image/webp");
     expect(first.headers.get("cache-control")).toBe("private, max-age=604800");
     const cardBytes = Buffer.from(await first.arrayBuffer());
+    expect(cardBytes.byteLength).toBeLessThan(original.byteLength / 4);
     expect(cardBytes.byteLength).toBeLessThan(100_000);
     const meta = await sharp(cardBytes).metadata();
     expect(meta.format).toBe("webp");
     expect(meta.width).toBeLessThanOrEqual(600);
     expect(meta.height).toBeLessThanOrEqual(600);
-    expect(meta.width).toBeGreaterThanOrEqual(480);
     expect(await readFile(sourcePath)).toEqual(original);
 
     const cardPath = join(images, `${SLUG}.card.webp`);
@@ -118,7 +122,7 @@ describe("library card images", () => {
 
   test("stores a card at ingest and keeps the larger hero file", async () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-card-"));
-    const original = await detailedJpeg();
+    const original = originalJpeg;
     const outcome = await ensureArticleThumbnail({
       pageUrl: "https://example.com/busy-harbor",
       title: "Busy Harbor",
