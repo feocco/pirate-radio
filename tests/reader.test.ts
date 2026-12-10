@@ -169,10 +169,12 @@ describe("reader page", () => {
     expect(libraryHtml).toContain("image.width = cardWidth");
     expect(libraryHtml).toContain("image.height = cardHeight");
     const cardUrl = new Function(`return (${libraryCardImageUrlScript})`)();
-    expect(cardUrl("/images/busy-harbor.jpg")).toBe("/images/busy-harbor.card.webp");
-    expect(cardUrl("/images/../secret.jpg")).toBe("");
-    expect(cardUrl("https://evil.example/cover.jpg")).toBe("");
+    for (const url of ["/images/busy-harbor.jpg", "/images/../secret.jpg", "https://evil.example/cover.jpg", "/images/foo_bar.jpg"]) {
+      expect(cardUrl(url)).toBe(libraryCardImageUrl(url));
+    }
     expect(libraryCardImageUrl("/images/busy-harbor.jpg")).toBe("/images/busy-harbor.card.webp");
+    expect(libraryCardImageUrl("/images/foo_bar.jpg")).toBe("");
+    expect(libraryHtml).toContain("libraryCardImageUrl(storedSrc) || storedSrc");
     expect(libraryHtml).toContain(libraryCardImageUrlScript);
     expect(articleHtml).toContain('<link rel="manifest" href="/manifest.webmanifest">');
   });

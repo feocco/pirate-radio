@@ -401,7 +401,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       section.className = "item";
 
       const storedSrc = localImageUrl(item.imageUrl);
-      const src = storedSrc ? libraryCardImageUrl(storedSrc) : "";
+      const src = storedSrc ? (libraryCardImageUrl(storedSrc) || storedSrc) : "";
       const image = src ? document.createElement("img") : null;
       if (image) {
         image.className = "thumb";

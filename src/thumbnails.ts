@@ -208,8 +208,8 @@ async function writeImageFile(
 
 export interface LibraryCardFile {
   filePath: string;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
 }
 
 const SOURCE_EXTENSIONS = [".webp", ".jpg", ".jpeg", ".png", ".gif"] as const;
@@ -224,7 +224,7 @@ export async function ensureLibraryCard(libraryDir: string, cardFilename: string
   const cardPath = join(imagesDir, `${stem}.card.webp`);
   const current = cardWrites.get(cardPath);
   if (current) return current;
-  const pending = writeCardOnce(imagesDir, cardPath, stem);
+  const pending = loadLibraryCard(imagesDir, cardPath, stem);
   cardWrites.set(cardPath, pending);
   try {
     return await pending;
@@ -233,13 +233,13 @@ export async function ensureLibraryCard(libraryDir: string, cardFilename: string
   }
 }
 
-async function writeCardOnce(imagesDir: string, cardPath: string, stem: string): Promise<LibraryCardFile | undefined> {
+async function loadLibraryCard(imagesDir: string, cardPath: string, stem: string): Promise<LibraryCardFile | undefined> {
+  const source = await findCardSource(imagesDir, stem);
+  if (!source) return undefined;
+  if (await cardIsFresh(cardPath, source.mtimeMs)) return { filePath: cardPath };
   await takeCardSlot();
   try {
-    const source = await findCardSource(imagesDir, stem);
-    if (!source) return undefined;
-    const fresh = await existingCard(cardPath, source.mtimeMs);
-    if (fresh) return fresh;
+    if (await cardIsFresh(cardPath, source.mtimeMs)) return { filePath: cardPath };
     try {
       const encoded = await writeEncodedCard(cardPath, source.path);
       return { filePath: cardPath, width: encoded.width, height: encoded.height };
@@ -280,21 +280,13 @@ async function writeEncodedCard(
   return { width: encoded.width, height: encoded.height };
 }
 
-async function existingCard(cardPath: string, sourceMtimeMs: number): Promise<LibraryCardFile | undefined> {
-  let info;
+async function cardIsFresh(cardPath: string, sourceMtimeMs: number): Promise<boolean> {
   try {
-    info = await stat(cardPath);
+    const info = await stat(cardPath);
+    return info.isFile() && info.size > 0 && info.mtimeMs >= sourceMtimeMs;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
-  }
-  if (!info.isFile() || info.size <= 0 || info.mtimeMs < sourceMtimeMs) return undefined;
-  try {
-    const meta = await sharp(cardPath, { animated: false, failOn: "none" }).metadata();
-    if (!meta.width || !meta.height) return undefined;
-    return { filePath: cardPath, width: meta.width, height: meta.height };
-  } catch {
-    return undefined;
   }
 }
 

@@ -18,11 +18,23 @@ export const libraryCardImageUrlScript = `function libraryCardImageUrl(imageUrl)
   return "/images/" + stem + suffix;
 }`;
 
-export const libraryCardImageUrl = new Function(
-  `return (${libraryCardImageUrlScript})`,
-)() as (imageUrl: string) => string;
+const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const cardSuffix = ".card.webp";
+
+export function libraryCardImageUrl(imageUrl: string): string {
+  if (!imageUrl.startsWith("/images/")) return "";
+  const filename = imageUrl.slice("/images/".length);
+  if (!filename || filename.includes("/") || filename.includes("\\") || filename.includes("..")) return "";
+  if (filename.endsWith(cardSuffix)) {
+    return slugPattern.test(filename.slice(0, -cardSuffix.length)) ? imageUrl : "";
+  }
+  const dot = filename.lastIndexOf(".");
+  const stem = dot > 0 ? filename.slice(0, dot) : "";
+  if (!slugPattern.test(stem)) return "";
+  return `/images/${stem}${cardSuffix}`;
+}
 
 export function libraryCardStem(cardFilename: string): string | undefined {
   if (libraryCardImageUrl(`/images/${cardFilename}`) !== `/images/${cardFilename}`) return undefined;
-  return cardFilename.slice(0, -".card.webp".length);
+  return cardFilename.slice(0, -cardSuffix.length);
 }
