@@ -3,9 +3,10 @@ FROM mcr.microsoft.com/playwright:v1.60.0-noble AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
-COPY tsconfig.json vitest.config.ts ./
+COPY tsconfig.json vitest.config.ts .nvmrc ./
 COPY src ./src
 COPY tests ./tests
+COPY .github/workflows/ .github/workflows/
 COPY .cursor/skills/verify-pirate-radio/verify.sh .cursor/skills/verify-pirate-radio/verify.sh
 COPY scripts/dev/*.sh ./scripts/dev/
 COPY scripts/dev/seed.mjs scripts/dev/harvest.mjs scripts/dev/harvest.d.mts scripts/dev/local-oidc.mjs ./scripts/dev/
