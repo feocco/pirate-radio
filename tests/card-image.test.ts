@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
+import { LIBRARY_CARD_CACHE_CONTROL } from "../src/cardImage.js";
 import type { PirateRadioConfig } from "../src/config.js";
 import { appendLibraryItem, readLibraryManifest } from "../src/library.js";
 import { createPirateRadioRequestHandler } from "../src/server.js";
@@ -150,6 +151,50 @@ describe("library card images", () => {
     });
   });
 
+  test("the reader page's card URL is the image route that serves the card", async () => {
+    libraryDir = await mkdtemp(join(tmpdir(), "pirate-card-"));
+    const images = join(libraryDir, "images");
+    await mkdir(images, { recursive: true });
+    const sourcePath = join(images, `${SLUG}.jpg`);
+    await writeFile(sourcePath, originalJpeg);
+    await mkdir(join(libraryDir, "audio"), { recursive: true });
+    await writeFile(join(libraryDir, "audio", `${SLUG}.mp3`), Buffer.alloc(128));
+    await appendLibraryItem(libraryDir, {
+      slug: SLUG,
+      title: "Busy Harbor",
+      sourceUrl: "https://example.com/busy-harbor",
+      sourceName: "Example",
+      audioPath: join(libraryDir, "audio", `${SLUG}.mp3`),
+      jsonPath: join(libraryDir, "stories", `${SLUG}.json`),
+      textPath: join(libraryDir, "text", `${SLUG}.txt`),
+      imagePath: sourcePath,
+      imageUrl: `/images/${SLUG}.jpg`,
+      publishedAt: "",
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      estimatedCostUsd: 0,
+      wordCount: 1,
+      characterCount: 1,
+    });
+
+    const baseUrl = await startServer(libraryDir);
+    const page = await fetch(`${baseUrl}/`);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    const manifest = await fetch(`${baseUrl}/library.json`).then((response) => response.json()) as {
+      items: Array<{ imageUrl?: string }>;
+    };
+    const imageUrl = manifest.items[0]?.imageUrl;
+    if (!imageUrl) throw new Error("library.json did not include the stored image");
+    const cardUrl = readerCardUrl(html, imageUrl);
+    expect(cardUrl).not.toBe(imageUrl);
+
+    const card = await fetch(`${baseUrl}${cardUrl}`);
+    expect(await isServedCard(card)).toBe(true);
+
+    const drifted = await fetch(`${baseUrl}${readerCardUrl(driftedReader(), imageUrl)}`);
+    expect(await isServedCard(drifted)).toBe(false);
+  });
+
   test("a card request without a source image is 404, including a path that leaves the library", async () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-card-"));
     await mkdir(join(libraryDir, "images"), { recursive: true });
@@ -197,3 +242,49 @@ describe("library card images", () => {
     return `http://127.0.0.1:${address.port}`;
   }
 });
+
+function readerCardUrl(html: string, imageUrl: string): string {
+  const start = html.indexOf("function libraryCardImageUrl(");
+  if (start < 0) throw new Error("Reader HTML does not define libraryCardImageUrl");
+  const open = html.indexOf("{", start);
+  if (open < 0) throw new Error("Reader HTML libraryCardImageUrl has no body");
+  let depth = 0;
+  for (let index = open; index < html.length; index += 1) {
+    const char = html[index];
+    if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        const source = html.slice(start, index + 1);
+        let cardUrl: unknown;
+        try {
+          cardUrl = new Function(`return (${source})`)()(imageUrl);
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          throw new Error(`Reader card URL function failed: ${detail}`);
+        }
+        if (typeof cardUrl !== "string" || !cardUrl.startsWith("/")) {
+          throw new Error(`Reader card URL for ${imageUrl} is ${JSON.stringify(cardUrl)}`);
+        }
+        return cardUrl;
+      }
+    }
+  }
+  throw new Error("Reader HTML libraryCardImageUrl function did not end");
+}
+
+function driftedReader(): string {
+  return `<script>
+function libraryCardImageUrl(imageUrl) {
+  return imageUrl.replace(/\\.jpg$/, ".card.png");
+}
+</script>`;
+}
+
+async function isServedCard(response: Response): Promise<boolean> {
+  if (response.status !== 200) return false;
+  if (response.headers.get("content-type") !== "image/webp") return false;
+  if (response.headers.get("cache-control") !== LIBRARY_CARD_CACHE_CONTROL) return false;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+}

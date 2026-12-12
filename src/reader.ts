@@ -1,5 +1,5 @@
 import { addArticleParts } from "./addArticle.js";
-import { libraryCardImageUrl, libraryCardImageUrlScript } from "./cardImage.js";
+import { libraryCardImageUrl } from "./cardImage.js";
 import type { LibraryItem } from "./library.js";
 import type { ApplicationUser, Submission } from "./identity.js";
 import {
@@ -300,7 +300,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       return typeof value === "string" && value.indexOf("/images/") === 0 ? value : "";
     }
 
-    ${libraryCardImageUrlScript}
+    ${libraryCardImageUrl.toString()}
 
     function populateSourceFilter(items) {
       const selected = sourceFilter.value;
