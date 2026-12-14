@@ -44,8 +44,12 @@ including pstack defaults.
   judging panels.
 - This repo uses one implementer and one reviewer, with no fan-outs unless Joe asks.
 - Bug fixes are pre-approved to open pull requests.
-- No one merges a pull request or deploys without Joe's explicit approval,
-  relayed by Engineer Bot. Opening a PR is not approval to merge it.
+- Merges and deploys follow the homelab engineering charter (v1.2),
+  section "What counts as Joe's yes" (Joe, Dec 13, 2026). When Joe asks for a
+  change, that request is his yes for the PRs that carry it out. One yes
+  covers a PR for good, including later pushes. Major-tier work beyond what
+  he asked still needs its own yes. Verify's trust is still required before
+  merge. Opening a PR is not approval to merge it.
 
 ## Run the app
 
@@ -231,8 +235,7 @@ the matching private `homelab-config` registration separately.
 ### Deploy path (GHCR and homelab-config)
 
 Agents do not deploy. Describe the rollout in the PR and leave it to Joe.
-Merging and deploying both need Joe's explicit approval relayed by Engineer
-Bot (see "Work policy" above).
+Merging and deploying both follow the approval rule in "Work policy" above.
 
 1. A merge to `main` runs `.github/workflows/ci.yml`: `npm test`, `npm run build`,
    `npm run qa`, and a Docker image build that does not push. `.github/workflows/container.yml`
