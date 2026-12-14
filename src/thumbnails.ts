@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { writeBytesAtomic } from "./atomicWrite.js";
 import sharp from "sharp";
-import { CARD_ENCODE_LIMIT, LIBRARY_CARD_MAX_EDGE, LIBRARY_CARD_WEBP_QUALITY, libraryCardStem } from "./cardImage.js";
+import { CARD_ENCODE_LIMIT, LIBRARY_CARD_MAX_EDGE, LIBRARY_CARD_WEBP_QUALITY, libraryCardFilename, libraryCardStem } from "./cardImage.js";
 import { isCreditExhaustedError } from "./credits.js";
 import {
   MIN_SHORT_SIDE,
@@ -197,12 +197,11 @@ async function writeImageFile(
   slug: string,
   bytes: Buffer,
 ): Promise<{ imagePath: string; imageUrl: string; cardWidth: number; cardHeight: number }> {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-    throw new Error("Refusing to store a thumbnail for an unsafe slug.");
-  }
+  const cardName = libraryCardFilename(slug);
+  if (!cardName) throw new Error("Refusing to store a thumbnail for an unsafe slug.");
   const imagePath = join(libraryDir, "images", `${slug}.webp`);
   await writeBytesAtomic(imagePath, bytes);
-  const card = await writeEncodedCard(join(libraryDir, "images", `${slug}.card.webp`), bytes);
+  const card = await writeEncodedCard(join(libraryDir, "images", cardName), bytes);
   return { imagePath, imageUrl: `/images/${slug}.webp`, cardWidth: card.width, cardHeight: card.height };
 }
 
@@ -219,9 +218,10 @@ const cardWaiters: Array<() => void> = [];
 
 export async function ensureLibraryCard(libraryDir: string, cardFilename: string): Promise<LibraryCardFile | undefined> {
   const stem = libraryCardStem(cardFilename);
-  if (!stem) return undefined;
+  const cardName = stem ? libraryCardFilename(stem) : undefined;
+  if (!stem || !cardName) return undefined;
   const imagesDir = resolve(join(libraryDir, "images"));
-  const cardPath = join(imagesDir, `${stem}.card.webp`);
+  const cardPath = join(imagesDir, cardName);
   const current = cardWrites.get(cardPath);
   if (current) return current;
   const pending = loadLibraryCard(imagesDir, cardPath, stem);
@@ -309,10 +309,10 @@ function releaseCardSlot(): void {
 }
 
 export async function writeLibraryCardBeside(sourcePath: string): Promise<{ width: number; height: number } | undefined> {
-  const stem = libraryCardStem(`${basename(sourcePath, extname(sourcePath))}.card.webp`);
-  if (!stem || basename(sourcePath).endsWith(".card.webp")) return undefined;
+  const cardName = libraryCardFilename(basename(sourcePath, extname(sourcePath)));
+  if (!cardName || basename(sourcePath) === cardName) return undefined;
   try {
-    return await writeEncodedCard(join(dirname(sourcePath), `${stem}.card.webp`), sourcePath);
+    return await writeEncodedCard(join(dirname(sourcePath), cardName), sourcePath);
   } catch {
     return undefined;
   }

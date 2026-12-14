@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { libraryCardImageUrl, libraryCardImageUrlScript } from "../src/cardImage.js";
+import { libraryCardImageUrl } from "../src/cardImage.js";
 import {
   renderAdminHtml,
   renderArticleHtml,
@@ -168,14 +168,14 @@ describe("reader page", () => {
     expect(libraryHtml).toContain('image.loading = "lazy"');
     expect(libraryHtml).toContain("image.width = cardWidth");
     expect(libraryHtml).toContain("image.height = cardHeight");
-    const cardUrl = new Function(`return (${libraryCardImageUrlScript})`)();
+    const cardUrl = new Function(`return (${libraryCardImageUrl.toString()})`)() as (url: string) => string;
     for (const url of ["/images/busy-harbor.jpg", "/images/../secret.jpg", "https://evil.example/cover.jpg", "/images/foo_bar.jpg"]) {
       expect(cardUrl(url)).toBe(libraryCardImageUrl(url));
     }
     expect(libraryCardImageUrl("/images/busy-harbor.jpg")).toBe("/images/busy-harbor.card.webp");
     expect(libraryCardImageUrl("/images/foo_bar.jpg")).toBe("");
     expect(libraryHtml).toContain("libraryCardImageUrl(storedSrc) || storedSrc");
-    expect(libraryHtml).toContain(libraryCardImageUrlScript);
+    expect(libraryHtml).toContain(libraryCardImageUrl.toString());
     expect(articleHtml).toContain('<link rel="manifest" href="/manifest.webmanifest">');
   });
 
