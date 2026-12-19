@@ -258,10 +258,10 @@ Substack `/p/...`, or X `/<username>/status/<id>` Article URL through
 `POST /queue/convert-url`. `POST /queue/convert-text` still accepts a custom
 title and text body and writes it into the same library after TTS.
 
-Set `PIRATE_RADIO_ENABLE_ALIGNMENT=true` to prototype word-level highlighting.
-When enabled, synthesis requests xAI TTS with `with_timestamps` and writes that
-timing JSON. If timestamps are missing, it falls back to xAI speech-to-text.
-Alignment stays off by default because it adds cost and latency.
+Word-level highlighting is on by default. Synthesis requests xAI TTS with
+`with_timestamps` and writes that timing JSON. If timestamps are missing, it
+falls back to xAI speech-to-text. Set `PIRATE_RADIO_ENABLE_ALIGNMENT=false` to
+skip alignment.
 
 For manual backfills after relogin, refresh and regenerate an existing library
 item with:

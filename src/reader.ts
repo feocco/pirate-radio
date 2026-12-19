@@ -1,3 +1,4 @@
+import { alignmentMatchBrowserSource } from "./alignmentMatch.js";
 import { addArticleParts } from "./addArticle.js";
 import { libraryCardImageUrl } from "./cardImage.js";
 import type { LibraryItem } from "./library.js";
@@ -212,7 +213,30 @@ const sharedCss = `
   .body h2 { font-family: var(--sans); font-size: var(--text-2xl); margin: var(--space-6) 0 var(--space-3); font-weight: 800; }
   .body blockquote { border-left: 3px solid var(--accent); padding-left: var(--space-3); margin-left: 0; color: var(--ink-muted); font-style: italic; }
   .body ul { margin: 0 0 var(--space-4); padding-left: var(--space-4); }
-  .word.current { background: var(--accent); color: var(--on-accent); }
+  .word { transition: opacity .18s ease; }
+  .article-shell.read-along .word { opacity: 0.34; }
+  .article-shell.read-along .word.spoken { opacity: 1; }
+  .article-shell.read-along .word.current {
+    opacity: 1;
+    box-shadow: inset 0 -3px 0 var(--accent);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  #back-to-audio {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 4;
+    padding: 8px 12px;
+    border: 1px solid var(--rule-soft);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #back-to-audio[hidden] { display: none; }
 
   .empty { padding: var(--space-5) 0; color: var(--ink-muted); font-size: var(--text-lg); }
   .empty-title { margin: 0; color: var(--ink); font-size: var(--text-xl); font-weight: 800; letter-spacing: -.02em; }
@@ -540,7 +564,7 @@ export function renderArticleHtml(
   <article class="article-shell">
     <header class="article-hero">
       <div class="kicker">${escapeHtml(item.sourceName ?? "Pirate Radio")}</div>
-      <h1>${escapeHtml(story.title)}</h1>
+      <h1>${renderWords(story.title)}</h1>
       ${story.tagline ? `<p class="deck">${escapeHtml(story.tagline)}</p>` : ""}
     </header>
     <div class="article-meta">
@@ -561,6 +585,7 @@ export function renderArticleHtml(
     <section class="body" id="story-body">
       ${blocks.map(renderBlock).join("\n")}
     </section>
+    ${item.hasAlignment && item.alignmentUrl ? `<button type="button" id="back-to-audio" hidden>Back to audio</button>` : ""}
   </article>
   <script>
     ${renderMediaPlayerClient(identity.user?.id)}
@@ -695,7 +720,7 @@ function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySe
 
 function renderBlock(block: StoryContentBlock): string {
   if (block.type === "heading") {
-    return `<h2>${escapeHtml(block.text)}</h2>`;
+    return `<h2>${renderWords(block.text)}</h2>`;
   }
   if (block.type === "quote") {
     return `<blockquote>${renderWords(block.text)}</blockquote>`;
@@ -720,22 +745,158 @@ function renderWords(text: string): string {
 
 function renderAlignmentScript(alignmentUrl: string): string {
   return `
+    ${alignmentMatchBrowserSource}
+    const articleShell = document.querySelector(".article-shell");
+    const backToAudio = document.getElementById("back-to-audio");
+    const playerPanel = document.querySelector(".player-panel");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let alignmentWords = [];
+    let domWords = [];
+    let timedToDom = [];
+    let frame = 0;
+    let followAudio = true;
+    let ignoreScroll = false;
+    let lastSentence = "";
+
+    function collectDomWords() {
+      return Array.from(document.querySelectorAll(".article-hero h1 .word, #story-body .word"));
+    }
+
+    function assignSentences(spans) {
+      let sentence = 0;
+      let lastBlock = null;
+      spans.forEach((span) => {
+        const block = span.closest("h1, h2, h3, p, blockquote, li");
+        if (block !== lastBlock) {
+          if (lastBlock) sentence += 1;
+          lastBlock = block;
+        }
+        span.dataset.sentence = String(sentence);
+        if (/[.!?]["')\\]]*$/.test((span.textContent || "").trim())) sentence += 1;
+      });
+    }
+
+    function clearReadAlong() {
+      articleShell?.classList.remove("read-along");
+      document.querySelectorAll(".word.current, .word.spoken").forEach((node) => {
+        node.classList.remove("current", "spoken");
+      });
+    }
+
+    function activeDomIndexes(time) {
+      const timedIndex = findTimedWordIndex(alignmentWords, time);
+      if (timedIndex < 0) return [];
+      return timedToDom[timedIndex] || [];
+    }
+
+    function paint(time) {
+      const indexes = activeDomIndexes(time);
+      document.querySelectorAll(".word.current, .word.spoken").forEach((node) => {
+        node.classList.remove("current", "spoken");
+      });
+      if (!indexes.length) return;
+      const current = indexes.map((index) => domWords[index]).filter(Boolean);
+      const sentence = current[0]?.dataset.sentence;
+      current.forEach((node) => node.classList.add("current"));
+      if (sentence !== undefined) {
+        domWords.forEach((node) => {
+          if (node.dataset.sentence === sentence) node.classList.add("spoken");
+        });
+      }
+      if (followAudio && sentence !== lastSentence) {
+        lastSentence = sentence || "";
+        scrollActiveSentence(false);
+      } else if (followAudio) {
+        keepActiveSentenceInBand();
+      }
+    }
+
+    function sentenceElement() {
+      return document.querySelector(".word.current")?.closest("h1, h2, h3, p, blockquote, li");
+    }
+
+    function readingBand() {
+      const panelBottom = playerPanel ? playerPanel.getBoundingClientRect().bottom : 0;
+      return { top: panelBottom + 12, bottom: window.innerHeight * 0.72 };
+    }
+
+    function scrollActiveSentence(force) {
+      const sentence = sentenceElement();
+      if (!sentence) return;
+      const band = readingBand();
+      const box = sentence.getBoundingClientRect();
+      if (!force && box.top >= band.top && box.bottom <= band.bottom) return;
+      const nextTop = Math.max(0, window.scrollY + box.top - band.top);
+      if (Math.abs(window.scrollY - nextTop) < 1) return;
+      ignoreScroll = true;
+      window.scrollTo({ top: nextTop, behavior: reduceMotion.matches ? "auto" : "smooth" });
+      window.setTimeout(() => { ignoreScroll = false; }, reduceMotion.matches ? 80 : 800);
+    }
+
+    function keepActiveSentenceInBand() {
+      const sentence = sentenceElement();
+      if (!sentence) return;
+      const band = readingBand();
+      const box = sentence.getBoundingClientRect();
+      if (box.top < band.top || box.bottom > band.bottom) scrollActiveSentence(true);
+    }
+
+    function stopTracking() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      clearReadAlong();
+    }
+
+    function tick() {
+      if (audio.paused || audio.ended) {
+        stopTracking();
+        return;
+      }
+      paint(audio.currentTime);
+      frame = requestAnimationFrame(tick);
+    }
+
+    function startTracking() {
+      if (!alignmentWords.length || !domWords.length) return;
+      articleShell?.classList.add("read-along");
+      followAudio = true;
+      if (backToAudio) backToAudio.hidden = true;
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(tick);
+    }
+
+    function pauseFollow() {
+      if (audio.paused || audio.ended || !alignmentWords.length) return;
+      followAudio = false;
+      if (backToAudio) backToAudio.hidden = false;
+    }
+
     fetch(${JSON.stringify(alignmentUrl)}, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : undefined)
       .then((alignment) => {
         alignmentWords = Array.isArray(alignment?.words) ? alignment.words : [];
-        const spans = Array.from(document.querySelectorAll(".word"));
-        spans.forEach((span, index) => span.dataset.wordIndex = String(index));
+        domWords = collectDomWords();
+        assignSentences(domWords);
+        timedToDom = matchTimedWordsToDom(alignmentWords.map((word) => String(word.word || "")), domWords.map((node) => node.textContent || ""));
+        if (!audio.paused && !audio.ended) startTracking();
       })
       .catch(() => {});
-    audio.addEventListener("timeupdate", () => {
-      if (!alignmentWords.length) return;
-      const active = alignmentWords.findIndex((word) => audio.currentTime >= word.start && audio.currentTime <= word.end);
-      document.querySelector(".word.current")?.classList.remove("current");
-      if (active >= 0) {
-        document.querySelector('[data-word-index="' + active + '"]')?.classList.add("current");
-      }
+
+    audio.addEventListener("play", startTracking);
+    audio.addEventListener("pause", stopTracking);
+    audio.addEventListener("ended", stopTracking);
+    window.addEventListener("wheel", pauseFollow, { passive: true });
+    window.addEventListener("touchmove", pauseFollow, { passive: true });
+    window.addEventListener("scroll", () => {
+      if (!ignoreScroll) pauseFollow();
+    }, { passive: true });
+    window.addEventListener("scrollend", () => {
+      ignoreScroll = false;
+    });
+    backToAudio?.addEventListener("click", () => {
+      followAudio = true;
+      if (backToAudio) backToAudio.hidden = true;
+      scrollActiveSentence(true);
     });`;
 }
 

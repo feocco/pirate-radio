@@ -21,12 +21,15 @@ const DYNAMIC = process.env.PIRATE_RADIO_SEED_DYNAMIC === "1";
 
 function storyFromSpec(spec, generatedAt) {
   const paragraphs = spec.text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const contentBlocks = Array.isArray(spec.blocks) && spec.blocks.length > 0
+    ? spec.blocks
+    : paragraphs.map((t) => ({ type: "paragraph", text: t }));
   return {
     sourceUrl: spec.url,
     title: spec.title,
     author: spec.author ?? undefined,
     tagline: spec.tagline ?? undefined,
-    contentBlocks: paragraphs.map((t) => ({ type: "paragraph", text: t })),
+    contentBlocks,
     text: spec.text,
     wordCount: spec.text.split(/\s+/).filter(Boolean).length,
     characterCount: spec.text.length,
@@ -42,7 +45,8 @@ async function seedFromFixtures(database, user) {
   const imageDir = join(config.libraryDir, "images");
   const textDir = join(config.libraryDir, "text");
   const storyDir = join(config.libraryDir, "stories");
-  for (const dir of [audioDir, imageDir, textDir, storyDir]) await mkdir(dir, { recursive: true });
+  const alignmentDir = join(config.libraryDir, "alignment");
+  for (const dir of [audioDir, imageDir, textDir, storyDir, alignmentDir]) await mkdir(dir, { recursive: true });
 
   const seeded = [];
   for (const spec of specs) {
@@ -83,6 +87,19 @@ async function seedFromFixtures(database, user) {
     await writeFile(textPath, `${story.title}\n\n${story.text}\n`, "utf8");
     await writeFile(jsonPath, `${JSON.stringify(story, null, 2)}\n`, "utf8");
 
+    let alignmentPath;
+    let alignmentUrl;
+    const alignmentSrc = join(assetsDir, "alignment", `${spec.slug}.json`);
+    try {
+      await stat(alignmentSrc);
+      alignmentPath = join(alignmentDir, `${spec.slug}.json`);
+      await copyFile(alignmentSrc, alignmentPath);
+      alignmentUrl = `/alignment/${spec.slug}.json`;
+    } catch {
+      alignmentPath = undefined;
+      alignmentUrl = undefined;
+    }
+
     const submissionType = spec.sourceType === "custom-text" ? "custom_text" : "feed";
     const submission = await database.createSubmission({
       slug: spec.slug,
@@ -109,6 +126,9 @@ async function seedFromFixtures(database, user) {
       imagePath,
       imageUrl,
       imageOrigin,
+      alignmentPath,
+      alignmentUrl,
+      hasAlignment: Boolean(alignmentPath),
       tagline: story.tagline,
       estimatedCostUsd: 0,
       wordCount: story.wordCount,

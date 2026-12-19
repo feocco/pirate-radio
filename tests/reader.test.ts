@@ -342,11 +342,18 @@ describe("reader page", () => {
     expect(html).toContain("Download MP3");
     expect(html).toContain("/alignment/test-story.json");
     expect(html).toContain("const { audio } = mountMediaPlayer(");
-    expect(html).toContain("audio.addEventListener(\"timeupdate\"");
-    expect(html).toContain("data-word-index");
-    expect(html).toContain("A Section");
+    expect(html).toContain("requestAnimationFrame");
+    expect(html).toContain("matchTimedWordsToDom");
+    expect(html).toContain("Back to audio");
+    expect(html).toContain("<h2>");
+    expect(html).toContain(">The</span>");
+    expect(html).toContain(">Test</span>");
+    expect(html).toContain(">Story</span>");
+    expect(html).toContain(">A</span>");
+    expect(html).toContain(">Section</span>");
     expect(html).toContain(">First</span>");
     expect(html).toContain(">paragraph.</span>");
+    expect(html).not.toContain("audio.addEventListener(\"timeupdate\"");
 
     const adminHtml = renderArticleHtml(story, item, { user: adminUser, isAdmin: true });
     const memberHtml = renderArticleHtml(story, item, { user: memberUser, isAdmin: false });

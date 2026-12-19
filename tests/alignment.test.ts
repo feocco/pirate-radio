@@ -43,6 +43,32 @@ describe("audio alignment", () => {
     ]);
   });
 
+  test("prefers native TTS words and does not call speech-to-text", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "pirate-alignment-"));
+    const audioPath = join(tempDir, "audio", "test-story.mp3");
+    await mkdir(join(tempDir, "audio"), { recursive: true });
+    await writeFile(audioPath, Buffer.from("mock mp3"));
+    let transcribed = false;
+
+    const result = await writeAlignment({
+      libraryDir: tempDir,
+      slug: "test-story",
+      audioPath,
+      words: [
+        { word: "The", start: 0, end: 0.2 },
+        { word: "Quiet", start: 0.2, end: 0.5 },
+      ],
+      transcribe: async () => {
+        transcribed = true;
+        return { words: [] };
+      },
+    });
+
+    expect(transcribed).toBe(false);
+    const written = JSON.parse(await readFile(result.alignmentPath, "utf8")) as AlignmentResult;
+    expect(written.words[1]).toEqual({ word: "Quiet", start: 0.2, end: 0.5 });
+  });
+
   test("times out STT and maps provider errors without leaking bodies", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "pirate-alignment-"));
     const audioPath = join(tempDir, "audio", "test-story.mp3");

@@ -1,0 +1,574 @@
+{
+  "words": [
+    {
+      "word": "Notes",
+      "start": 0,
+      "end": 0.39
+    },
+    {
+      "word": "on",
+      "start": 0.391,
+      "end": 0.781
+    },
+    {
+      "word": "Shipping",
+      "start": 0.782,
+      "end": 1.172
+    },
+    {
+      "word": "Software",
+      "start": 1.173,
+      "end": 1.563
+    },
+    {
+      "word": "That",
+      "start": 1.564,
+      "end": 1.954
+    },
+    {
+      "word": "Reads",
+      "start": 1.955,
+      "end": 2.345
+    },
+    {
+      "word": "Itself",
+      "start": 2.346,
+      "end": 2.736
+    },
+    {
+      "word": "Aloud",
+      "start": 2.737,
+      "end": 3.127
+    },
+    {
+      "word": "Turning",
+      "start": 3.128,
+      "end": 3.518
+    },
+    {
+      "word": "articles",
+      "start": 3.519,
+      "end": 3.908
+    },
+    {
+      "word": "into",
+      "start": 3.909,
+      "end": 4.299
+    },
+    {
+      "word": "audio",
+      "start": 4.3,
+      "end": 4.69
+    },
+    {
+      "word": "sounds",
+      "start": 4.691,
+      "end": 5.081
+    },
+    {
+      "word": "simple",
+      "start": 5.082,
+      "end": 5.472
+    },
+    {
+      "word": "until",
+      "start": 5.473,
+      "end": 5.863
+    },
+    {
+      "word": "you",
+      "start": 5.864,
+      "end": 6.254
+    },
+    {
+      "word": "try",
+      "start": 6.255,
+      "end": 6.645
+    },
+    {
+      "word": "it.",
+      "start": 6.646,
+      "end": 7.036
+    },
+    {
+      "word": "The",
+      "start": 7.037,
+      "end": 7.427
+    },
+    {
+      "word": "text",
+      "start": 7.428,
+      "end": 7.818
+    },
+    {
+      "word": "is",
+      "start": 7.819,
+      "end": 8.209
+    },
+    {
+      "word": "never",
+      "start": 8.21,
+      "end": 8.6
+    },
+    {
+      "word": "clean.",
+      "start": 8.601,
+      "end": 8.991
+    },
+    {
+      "word": "Bylines",
+      "start": 8.992,
+      "end": 9.382
+    },
+    {
+      "word": "hide",
+      "start": 9.383,
+      "end": 9.773
+    },
+    {
+      "word": "in",
+      "start": 9.774,
+      "end": 10.164
+    },
+    {
+      "word": "three",
+      "start": 10.165,
+      "end": 10.555
+    },
+    {
+      "word": "different",
+      "start": 10.556,
+      "end": 10.946
+    },
+    {
+      "word": "places.",
+      "start": 10.947,
+      "end": 11.336
+    },
+    {
+      "word": "Section",
+      "start": 11.337,
+      "end": 11.727
+    },
+    {
+      "word": "headings",
+      "start": 11.728,
+      "end": 12.118
+    },
+    {
+      "word": "masquerade",
+      "start": 12.119,
+      "end": 12.509
+    },
+    {
+      "word": "as",
+      "start": 12.51,
+      "end": 12.9
+    },
+    {
+      "word": "paragraphs.",
+      "start": 12.901,
+      "end": 13.291
+    },
+    {
+      "word": "A",
+      "start": 13.292,
+      "end": 13.682
+    },
+    {
+      "word": "single",
+      "start": 13.683,
+      "end": 14.073
+    },
+    {
+      "word": "stray",
+      "start": 14.074,
+      "end": 14.464
+    },
+    {
+      "word": "pull-quote",
+      "start": 14.465,
+      "end": 14.855
+    },
+    {
+      "word": "can",
+      "start": 14.856,
+      "end": 15.246
+    },
+    {
+      "word": "double",
+      "start": 15.247,
+      "end": 15.637
+    },
+    {
+      "word": "the",
+      "start": 15.638,
+      "end": 16.028
+    },
+    {
+      "word": "runtime",
+      "start": 16.029,
+      "end": 16.419
+    },
+    {
+      "word": "of",
+      "start": 16.42,
+      "end": 16.81
+    },
+    {
+      "word": "a",
+      "start": 16.811,
+      "end": 17.201
+    },
+    {
+      "word": "narration.",
+      "start": 17.202,
+      "end": 17.592
+    },
+    {
+      "word": "The",
+      "start": 17.593,
+      "end": 17.983
+    },
+    {
+      "word": "trick",
+      "start": 17.984,
+      "end": 18.374
+    },
+    {
+      "word": "is",
+      "start": 18.375,
+      "end": 18.764
+    },
+    {
+      "word": "to",
+      "start": 18.765,
+      "end": 19.155
+    },
+    {
+      "word": "be",
+      "start": 19.156,
+      "end": 19.546
+    },
+    {
+      "word": "ruthless",
+      "start": 19.547,
+      "end": 19.937
+    },
+    {
+      "word": "about",
+      "start": 19.938,
+      "end": 20.328
+    },
+    {
+      "word": "what",
+      "start": 20.329,
+      "end": 20.719
+    },
+    {
+      "word": "counts",
+      "start": 20.72,
+      "end": 21.11
+    },
+    {
+      "word": "as",
+      "start": 21.111,
+      "end": 21.501
+    },
+    {
+      "word": "the",
+      "start": 21.502,
+      "end": 21.892
+    },
+    {
+      "word": "story.",
+      "start": 21.893,
+      "end": 22.283
+    },
+    {
+      "word": "Title",
+      "start": 22.284,
+      "end": 22.674
+    },
+    {
+      "word": "and",
+      "start": 22.675,
+      "end": 23.065
+    },
+    {
+      "word": "body,",
+      "start": 23.066,
+      "end": 23.456
+    },
+    {
+      "word": "nothing",
+      "start": 23.457,
+      "end": 23.847
+    },
+    {
+      "word": "else.",
+      "start": 23.848,
+      "end": 24.238
+    },
+    {
+      "word": "Everything",
+      "start": 24.239,
+      "end": 24.629
+    },
+    {
+      "word": "cosmetic",
+      "start": 24.63,
+      "end": 25.02
+    },
+    {
+      "word": "is",
+      "start": 25.021,
+      "end": 25.411
+    },
+    {
+      "word": "noise",
+      "start": 25.412,
+      "end": 25.802
+    },
+    {
+      "word": "that",
+      "start": 25.803,
+      "end": 26.192
+    },
+    {
+      "word": "a",
+      "start": 26.193,
+      "end": 26.583
+    },
+    {
+      "word": "listener",
+      "start": 26.584,
+      "end": 26.974
+    },
+    {
+      "word": "cannot",
+      "start": 26.975,
+      "end": 27.365
+    },
+    {
+      "word": "see",
+      "start": 27.366,
+      "end": 27.756
+    },
+    {
+      "word": "and",
+      "start": 27.757,
+      "end": 28.147
+    },
+    {
+      "word": "does",
+      "start": 28.148,
+      "end": 28.538
+    },
+    {
+      "word": "not",
+      "start": 28.539,
+      "end": 28.929
+    },
+    {
+      "word": "want",
+      "start": 28.93,
+      "end": 29.32
+    },
+    {
+      "word": "to",
+      "start": 29.321,
+      "end": 29.711
+    },
+    {
+      "word": "hear.",
+      "start": 29.712,
+      "end": 30.102
+    },
+    {
+      "word": "Once",
+      "start": 30.103,
+      "end": 30.493
+    },
+    {
+      "word": "the",
+      "start": 30.494,
+      "end": 30.884
+    },
+    {
+      "word": "text",
+      "start": 30.885,
+      "end": 31.275
+    },
+    {
+      "word": "is",
+      "start": 31.276,
+      "end": 31.666
+    },
+    {
+      "word": "honest,",
+      "start": 31.667,
+      "end": 32.057
+    },
+    {
+      "word": "the",
+      "start": 32.058,
+      "end": 32.448
+    },
+    {
+      "word": "rest",
+      "start": 32.449,
+      "end": 32.839
+    },
+    {
+      "word": "is",
+      "start": 32.84,
+      "end": 33.23
+    },
+    {
+      "word": "plumbing:",
+      "start": 33.231,
+      "end": 33.62
+    },
+    {
+      "word": "chunk",
+      "start": 33.621,
+      "end": 34.011
+    },
+    {
+      "word": "it",
+      "start": 34.012,
+      "end": 34.402
+    },
+    {
+      "word": "under",
+      "start": 34.403,
+      "end": 34.793
+    },
+    {
+      "word": "the",
+      "start": 34.794,
+      "end": 35.184
+    },
+    {
+      "word": "model",
+      "start": 35.185,
+      "end": 35.575
+    },
+    {
+      "word": "limit,",
+      "start": 35.576,
+      "end": 35.966
+    },
+    {
+      "word": "stream",
+      "start": 35.967,
+      "end": 36.357
+    },
+    {
+      "word": "the",
+      "start": 36.358,
+      "end": 36.748
+    },
+    {
+      "word": "audio",
+      "start": 36.749,
+      "end": 37.139
+    },
+    {
+      "word": "to",
+      "start": 37.14,
+      "end": 37.53
+    },
+    {
+      "word": "disk,",
+      "start": 37.531,
+      "end": 37.921
+    },
+    {
+      "word": "and",
+      "start": 37.922,
+      "end": 38.312
+    },
+    {
+      "word": "record",
+      "start": 38.313,
+      "end": 38.703
+    },
+    {
+      "word": "just",
+      "start": 38.704,
+      "end": 39.094
+    },
+    {
+      "word": "enough",
+      "start": 39.095,
+      "end": 39.485
+    },
+    {
+      "word": "metadata",
+      "start": 39.486,
+      "end": 39.876
+    },
+    {
+      "word": "to",
+      "start": 39.877,
+      "end": 40.267
+    },
+    {
+      "word": "rebuild",
+      "start": 40.268,
+      "end": 40.658
+    },
+    {
+      "word": "the",
+      "start": 40.659,
+      "end": 41.048
+    },
+    {
+      "word": "library",
+      "start": 41.049,
+      "end": 41.439
+    },
+    {
+      "word": "without",
+      "start": 41.44,
+      "end": 41.83
+    },
+    {
+      "word": "ever",
+      "start": 41.831,
+      "end": 42.221
+    },
+    {
+      "word": "loading",
+      "start": 42.222,
+      "end": 42.612
+    },
+    {
+      "word": "a",
+      "start": 42.613,
+      "end": 43.003
+    },
+    {
+      "word": "media",
+      "start": 43.004,
+      "end": 43.394
+    },
+    {
+      "word": "file",
+      "start": 43.395,
+      "end": 43.785
+    },
+    {
+      "word": "into",
+      "start": 43.786,
+      "end": 44.176
+    },
+    {
+      "word": "memory.",
+      "start": 44.177,
+      "end": 44.567
+    }
+  ]
+}

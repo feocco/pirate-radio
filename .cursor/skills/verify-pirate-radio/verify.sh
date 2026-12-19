@@ -178,7 +178,6 @@ launch() {
   export DATABASE_URL
   DATABASE_URL="$(database_url_for "$VERIFY_DB_NAME")"
   export PIRATE_RADIO_POLL_INTERVAL_MS=86400000
-  export PIRATE_RADIO_ENABLE_ALIGNMENT=false
   export PWR_HEADLESS=true
   unset PIRATE_RADIO_FEED_URL
   export PIRATE_RADIO_FEEDS

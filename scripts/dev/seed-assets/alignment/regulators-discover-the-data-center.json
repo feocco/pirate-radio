@@ -1,0 +1,744 @@
+{
+  "words": [
+    {
+      "word": "Regulators",
+      "start": 0,
+      "end": 0.32
+    },
+    {
+      "word": "Discover",
+      "start": 0.321,
+      "end": 0.64
+    },
+    {
+      "word": "the",
+      "start": 0.641,
+      "end": 0.961
+    },
+    {
+      "word": "Data",
+      "start": 0.962,
+      "end": 1.281
+    },
+    {
+      "word": "Center",
+      "start": 1.282,
+      "end": 1.602
+    },
+    {
+      "word": "The",
+      "start": 1.603,
+      "end": 1.923
+    },
+    {
+      "word": "hearings",
+      "start": 1.924,
+      "end": 2.243
+    },
+    {
+      "word": "started,",
+      "start": 2.244,
+      "end": 2.564
+    },
+    {
+      "word": "as",
+      "start": 2.565,
+      "end": 2.884
+    },
+    {
+      "word": "they",
+      "start": 2.885,
+      "end": 3.205
+    },
+    {
+      "word": "always",
+      "start": 3.206,
+      "end": 3.526
+    },
+    {
+      "word": "do,",
+      "start": 3.527,
+      "end": 3.846
+    },
+    {
+      "word": "with",
+      "start": 3.847,
+      "end": 4.167
+    },
+    {
+      "word": "a",
+      "start": 4.168,
+      "end": 4.487
+    },
+    {
+      "word": "prop.",
+      "start": 4.488,
+      "end": 4.808
+    },
+    {
+      "word": "A",
+      "start": 4.809,
+      "end": 5.129
+    },
+    {
+      "word": "senator",
+      "start": 5.13,
+      "end": 5.449
+    },
+    {
+      "word": "held",
+      "start": 5.45,
+      "end": 5.77
+    },
+    {
+      "word": "up",
+      "start": 5.771,
+      "end": 6.09
+    },
+    {
+      "word": "a",
+      "start": 6.091,
+      "end": 6.411
+    },
+    {
+      "word": "hard",
+      "start": 6.412,
+      "end": 6.731
+    },
+    {
+      "word": "drive",
+      "start": 6.732,
+      "end": 7.052
+    },
+    {
+      "word": "and",
+      "start": 7.053,
+      "end": 7.373
+    },
+    {
+      "word": "asked",
+      "start": 7.374,
+      "end": 7.693
+    },
+    {
+      "word": "what",
+      "start": 7.694,
+      "end": 8.014
+    },
+    {
+      "word": "a",
+      "start": 8.015,
+      "end": 8.334
+    },
+    {
+      "word": "gigawatt",
+      "start": 8.335,
+      "end": 8.655
+    },
+    {
+      "word": "was.",
+      "start": 8.656,
+      "end": 8.976
+    },
+    {
+      "word": "Nobody",
+      "start": 8.977,
+      "end": 9.296
+    },
+    {
+      "word": "in",
+      "start": 9.297,
+      "end": 9.617
+    },
+    {
+      "word": "the",
+      "start": 9.618,
+      "end": 9.937
+    },
+    {
+      "word": "room",
+      "start": 9.938,
+      "end": 10.258
+    },
+    {
+      "word": "could",
+      "start": 10.259,
+      "end": 10.579
+    },
+    {
+      "word": "answer",
+      "start": 10.58,
+      "end": 10.899
+    },
+    {
+      "word": "without",
+      "start": 10.9,
+      "end": 11.22
+    },
+    {
+      "word": "a",
+      "start": 11.221,
+      "end": 11.54
+    },
+    {
+      "word": "staffer.",
+      "start": 11.541,
+      "end": 11.861
+    },
+    {
+      "word": "Behind",
+      "start": 11.862,
+      "end": 12.182
+    },
+    {
+      "word": "the",
+      "start": 12.183,
+      "end": 12.502
+    },
+    {
+      "word": "theater",
+      "start": 12.503,
+      "end": 12.823
+    },
+    {
+      "word": "there",
+      "start": 12.824,
+      "end": 13.143
+    },
+    {
+      "word": "is",
+      "start": 13.144,
+      "end": 13.464
+    },
+    {
+      "word": "a",
+      "start": 13.465,
+      "end": 13.785
+    },
+    {
+      "word": "real",
+      "start": 13.786,
+      "end": 14.105
+    },
+    {
+      "word": "fight.",
+      "start": 14.106,
+      "end": 14.426
+    },
+    {
+      "word": "The",
+      "start": 14.427,
+      "end": 14.746
+    },
+    {
+      "word": "buildout",
+      "start": 14.747,
+      "end": 15.067
+    },
+    {
+      "word": "of",
+      "start": 15.068,
+      "end": 15.388
+    },
+    {
+      "word": "compute",
+      "start": 15.389,
+      "end": 15.708
+    },
+    {
+      "word": "has",
+      "start": 15.709,
+      "end": 16.029
+    },
+    {
+      "word": "outrun",
+      "start": 16.03,
+      "end": 16.349
+    },
+    {
+      "word": "the",
+      "start": 16.35,
+      "end": 16.67
+    },
+    {
+      "word": "grid,",
+      "start": 16.671,
+      "end": 16.991
+    },
+    {
+      "word": "and",
+      "start": 16.992,
+      "end": 17.311
+    },
+    {
+      "word": "the",
+      "start": 17.312,
+      "end": 17.632
+    },
+    {
+      "word": "people",
+      "start": 17.633,
+      "end": 17.952
+    },
+    {
+      "word": "who",
+      "start": 17.953,
+      "end": 18.273
+    },
+    {
+      "word": "approve",
+      "start": 18.274,
+      "end": 18.593
+    },
+    {
+      "word": "transmission",
+      "start": 18.594,
+      "end": 18.914
+    },
+    {
+      "word": "lines",
+      "start": 18.915,
+      "end": 19.235
+    },
+    {
+      "word": "are",
+      "start": 19.236,
+      "end": 19.555
+    },
+    {
+      "word": "not",
+      "start": 19.556,
+      "end": 19.876
+    },
+    {
+      "word": "the",
+      "start": 19.877,
+      "end": 20.196
+    },
+    {
+      "word": "people",
+      "start": 20.197,
+      "end": 20.517
+    },
+    {
+      "word": "who",
+      "start": 20.518,
+      "end": 20.838
+    },
+    {
+      "word": "approve",
+      "start": 20.839,
+      "end": 21.158
+    },
+    {
+      "word": "chips.",
+      "start": 21.159,
+      "end": 21.479
+    },
+    {
+      "word": "Two",
+      "start": 21.48,
+      "end": 21.799
+    },
+    {
+      "word": "bureaucracies",
+      "start": 21.8,
+      "end": 22.12
+    },
+    {
+      "word": "that",
+      "start": 22.121,
+      "end": 22.441
+    },
+    {
+      "word": "never",
+      "start": 22.442,
+      "end": 22.761
+    },
+    {
+      "word": "had",
+      "start": 22.762,
+      "end": 23.082
+    },
+    {
+      "word": "to",
+      "start": 23.083,
+      "end": 23.402
+    },
+    {
+      "word": "speak",
+      "start": 23.403,
+      "end": 23.723
+    },
+    {
+      "word": "are",
+      "start": 23.724,
+      "end": 24.044
+    },
+    {
+      "word": "now",
+      "start": 24.045,
+      "end": 24.364
+    },
+    {
+      "word": "negotiating",
+      "start": 24.365,
+      "end": 24.685
+    },
+    {
+      "word": "the",
+      "start": 24.686,
+      "end": 25.005
+    },
+    {
+      "word": "future",
+      "start": 25.006,
+      "end": 25.326
+    },
+    {
+      "word": "of",
+      "start": 25.327,
+      "end": 25.647
+    },
+    {
+      "word": "the",
+      "start": 25.648,
+      "end": 25.967
+    },
+    {
+      "word": "economy",
+      "start": 25.968,
+      "end": 26.288
+    },
+    {
+      "word": "through",
+      "start": 26.289,
+      "end": 26.608
+    },
+    {
+      "word": "each",
+      "start": 26.609,
+      "end": 26.929
+    },
+    {
+      "word": "other.",
+      "start": 26.93,
+      "end": 27.25
+    },
+    {
+      "word": "What",
+      "start": 27.251,
+      "end": 27.57
+    },
+    {
+      "word": "is",
+      "start": 27.571,
+      "end": 27.891
+    },
+    {
+      "word": "striking",
+      "start": 27.892,
+      "end": 28.211
+    },
+    {
+      "word": "is",
+      "start": 28.212,
+      "end": 28.532
+    },
+    {
+      "word": "how",
+      "start": 28.533,
+      "end": 28.853
+    },
+    {
+      "word": "quickly",
+      "start": 28.854,
+      "end": 29.173
+    },
+    {
+      "word": "the",
+      "start": 29.174,
+      "end": 29.494
+    },
+    {
+      "word": "framing",
+      "start": 29.495,
+      "end": 29.814
+    },
+    {
+      "word": "shifted",
+      "start": 29.815,
+      "end": 30.135
+    },
+    {
+      "word": "from",
+      "start": 30.136,
+      "end": 30.455
+    },
+    {
+      "word": "innovation",
+      "start": 30.456,
+      "end": 30.776
+    },
+    {
+      "word": "to",
+      "start": 30.777,
+      "end": 31.097
+    },
+    {
+      "word": "infrastructure.",
+      "start": 31.098,
+      "end": 31.417
+    },
+    {
+      "word": "A",
+      "start": 31.418,
+      "end": 31.738
+    },
+    {
+      "word": "year",
+      "start": 31.739,
+      "end": 32.058
+    },
+    {
+      "word": "ago",
+      "start": 32.059,
+      "end": 32.379
+    },
+    {
+      "word": "the",
+      "start": 32.38,
+      "end": 32.7
+    },
+    {
+      "word": "story",
+      "start": 32.701,
+      "end": 33.02
+    },
+    {
+      "word": "was",
+      "start": 33.021,
+      "end": 33.341
+    },
+    {
+      "word": "models.",
+      "start": 33.342,
+      "end": 33.661
+    },
+    {
+      "word": "Now",
+      "start": 33.662,
+      "end": 33.982
+    },
+    {
+      "word": "it",
+      "start": 33.983,
+      "end": 34.303
+    },
+    {
+      "word": "is",
+      "start": 34.304,
+      "end": 34.623
+    },
+    {
+      "word": "substations,",
+      "start": 34.624,
+      "end": 34.944
+    },
+    {
+      "word": "water",
+      "start": 34.945,
+      "end": 35.264
+    },
+    {
+      "word": "rights,",
+      "start": 35.265,
+      "end": 35.585
+    },
+    {
+      "word": "and",
+      "start": 35.586,
+      "end": 35.906
+    },
+    {
+      "word": "interconnection",
+      "start": 35.907,
+      "end": 36.226
+    },
+    {
+      "word": "queues",
+      "start": 36.227,
+      "end": 36.547
+    },
+    {
+      "word": "that",
+      "start": 36.548,
+      "end": 36.867
+    },
+    {
+      "word": "stretch",
+      "start": 36.868,
+      "end": 37.188
+    },
+    {
+      "word": "past",
+      "start": 37.189,
+      "end": 37.509
+    },
+    {
+      "word": "the",
+      "start": 37.51,
+      "end": 37.829
+    },
+    {
+      "word": "end",
+      "start": 37.83,
+      "end": 38.15
+    },
+    {
+      "word": "of",
+      "start": 38.151,
+      "end": 38.47
+    },
+    {
+      "word": "the",
+      "start": 38.471,
+      "end": 38.791
+    },
+    {
+      "word": "decade.",
+      "start": 38.792,
+      "end": 39.112
+    },
+    {
+      "word": "The",
+      "start": 39.113,
+      "end": 39.432
+    },
+    {
+      "word": "companies",
+      "start": 39.433,
+      "end": 39.753
+    },
+    {
+      "word": "that",
+      "start": 39.754,
+      "end": 40.073
+    },
+    {
+      "word": "win",
+      "start": 40.074,
+      "end": 40.394
+    },
+    {
+      "word": "the",
+      "start": 40.395,
+      "end": 40.715
+    },
+    {
+      "word": "next",
+      "start": 40.716,
+      "end": 41.035
+    },
+    {
+      "word": "phase",
+      "start": 41.036,
+      "end": 41.356
+    },
+    {
+      "word": "will",
+      "start": 41.357,
+      "end": 41.676
+    },
+    {
+      "word": "not",
+      "start": 41.677,
+      "end": 41.997
+    },
+    {
+      "word": "be",
+      "start": 41.998,
+      "end": 42.317
+    },
+    {
+      "word": "the",
+      "start": 42.318,
+      "end": 42.638
+    },
+    {
+      "word": "ones",
+      "start": 42.639,
+      "end": 42.959
+    },
+    {
+      "word": "with",
+      "start": 42.96,
+      "end": 43.279
+    },
+    {
+      "word": "the",
+      "start": 43.28,
+      "end": 43.6
+    },
+    {
+      "word": "cleverest",
+      "start": 43.601,
+      "end": 43.92
+    },
+    {
+      "word": "architecture.",
+      "start": 43.921,
+      "end": 44.241
+    },
+    {
+      "word": "They",
+      "start": 44.242,
+      "end": 44.562
+    },
+    {
+      "word": "will",
+      "start": 44.563,
+      "end": 44.882
+    },
+    {
+      "word": "be",
+      "start": 44.883,
+      "end": 45.203
+    },
+    {
+      "word": "the",
+      "start": 45.204,
+      "end": 45.523
+    },
+    {
+      "word": "ones",
+      "start": 45.524,
+      "end": 45.844
+    },
+    {
+      "word": "who",
+      "start": 45.845,
+      "end": 46.165
+    },
+    {
+      "word": "learned",
+      "start": 46.166,
+      "end": 46.485
+    },
+    {
+      "word": "to",
+      "start": 46.486,
+      "end": 46.806
+    },
+    {
+      "word": "file",
+      "start": 46.807,
+      "end": 47.126
+    },
+    {
+      "word": "paperwork.",
+      "start": 47.127,
+      "end": 47.447
+    }
+  ]
+}

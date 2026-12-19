@@ -1,0 +1,829 @@
+{
+  "words": [
+    {
+      "word": "The",
+      "start": 0,
+      "end": 0.352
+    },
+    {
+      "word": "Quiet",
+      "start": 0.353,
+      "end": 0.706
+    },
+    {
+      "word": "Return",
+      "start": 0.707,
+      "end": 1.059
+    },
+    {
+      "word": "of",
+      "start": 1.06,
+      "end": 1.413
+    },
+    {
+      "word": "the",
+      "start": 1.414,
+      "end": 1.766
+    },
+    {
+      "word": "Generalist",
+      "start": 1.767,
+      "end": 2.12
+    },
+    {
+      "word": "Engineer",
+      "start": 2.121,
+      "end": 2.473
+    },
+    {
+      "word": "For",
+      "start": 2.474,
+      "end": 2.827
+    },
+    {
+      "word": "a",
+      "start": 2.828,
+      "end": 3.18
+    },
+    {
+      "word": "decade",
+      "start": 3.181,
+      "end": 3.534
+    },
+    {
+      "word": "the",
+      "start": 3.535,
+      "end": 3.887
+    },
+    {
+      "word": "industry",
+      "start": 3.888,
+      "end": 4.24
+    },
+    {
+      "word": "rewarded",
+      "start": 4.241,
+      "end": 4.594
+    },
+    {
+      "word": "specialization.",
+      "start": 4.595,
+      "end": 4.947
+    },
+    {
+      "word": "Teams",
+      "start": 4.948,
+      "end": 5.301
+    },
+    {
+      "word": "hired",
+      "start": 5.302,
+      "end": 5.654
+    },
+    {
+      "word": "for",
+      "start": 5.655,
+      "end": 6.008
+    },
+    {
+      "word": "one",
+      "start": 6.009,
+      "end": 6.361
+    },
+    {
+      "word": "framework,",
+      "start": 6.362,
+      "end": 6.715
+    },
+    {
+      "word": "one",
+      "start": 6.716,
+      "end": 7.068
+    },
+    {
+      "word": "cloud,",
+      "start": 7.069,
+      "end": 7.422
+    },
+    {
+      "word": "one",
+      "start": 7.423,
+      "end": 7.775
+    },
+    {
+      "word": "narrow",
+      "start": 7.776,
+      "end": 8.128
+    },
+    {
+      "word": "slice",
+      "start": 8.129,
+      "end": 8.482
+    },
+    {
+      "word": "of",
+      "start": 8.483,
+      "end": 8.835
+    },
+    {
+      "word": "the",
+      "start": 8.836,
+      "end": 9.189
+    },
+    {
+      "word": "stack,",
+      "start": 9.19,
+      "end": 9.542
+    },
+    {
+      "word": "and",
+      "start": 9.543,
+      "end": 9.896
+    },
+    {
+      "word": "careers",
+      "start": 9.897,
+      "end": 10.249
+    },
+    {
+      "word": "were",
+      "start": 10.25,
+      "end": 10.603
+    },
+    {
+      "word": "built",
+      "start": 10.604,
+      "end": 10.956
+    },
+    {
+      "word": "on",
+      "start": 10.957,
+      "end": 11.31
+    },
+    {
+      "word": "going",
+      "start": 11.311,
+      "end": 11.663
+    },
+    {
+      "word": "ever",
+      "start": 11.664,
+      "end": 12.016
+    },
+    {
+      "word": "deeper",
+      "start": 12.017,
+      "end": 12.37
+    },
+    {
+      "word": "into",
+      "start": 12.371,
+      "end": 12.723
+    },
+    {
+      "word": "a",
+      "start": 12.724,
+      "end": 13.077
+    },
+    {
+      "word": "single",
+      "start": 13.078,
+      "end": 13.43
+    },
+    {
+      "word": "tool.",
+      "start": 13.431,
+      "end": 13.784
+    },
+    {
+      "word": "The",
+      "start": 13.785,
+      "end": 14.137
+    },
+    {
+      "word": "tide",
+      "start": 14.138,
+      "end": 14.491
+    },
+    {
+      "word": "turns",
+      "start": 14.492,
+      "end": 14.844
+    },
+    {
+      "word": "That",
+      "start": 14.845,
+      "end": 15.198
+    },
+    {
+      "word": "tide",
+      "start": 15.199,
+      "end": 15.551
+    },
+    {
+      "word": "is",
+      "start": 15.552,
+      "end": 15.904
+    },
+    {
+      "word": "turning.",
+      "start": 15.905,
+      "end": 16.258
+    },
+    {
+      "word": "As",
+      "start": 16.259,
+      "end": 16.611
+    },
+    {
+      "word": "models",
+      "start": 16.612,
+      "end": 16.965
+    },
+    {
+      "word": "absorb",
+      "start": 16.966,
+      "end": 17.318
+    },
+    {
+      "word": "the",
+      "start": 17.319,
+      "end": 17.672
+    },
+    {
+      "word": "rote",
+      "start": 17.673,
+      "end": 18.025
+    },
+    {
+      "word": "parts",
+      "start": 18.026,
+      "end": 18.379
+    },
+    {
+      "word": "of",
+      "start": 18.38,
+      "end": 18.732
+    },
+    {
+      "word": "every",
+      "start": 18.733,
+      "end": 19.086
+    },
+    {
+      "word": "specialty,",
+      "start": 19.087,
+      "end": 19.439
+    },
+    {
+      "word": "the",
+      "start": 19.44,
+      "end": 19.792
+    },
+    {
+      "word": "scarce",
+      "start": 19.793,
+      "end": 20.146
+    },
+    {
+      "word": "skill",
+      "start": 20.147,
+      "end": 20.499
+    },
+    {
+      "word": "is",
+      "start": 20.5,
+      "end": 20.853
+    },
+    {
+      "word": "judgment",
+      "start": 20.854,
+      "end": 21.206
+    },
+    {
+      "word": "across",
+      "start": 21.207,
+      "end": 21.56
+    },
+    {
+      "word": "boundaries:",
+      "start": 21.561,
+      "end": 21.913
+    },
+    {
+      "word": "knowing",
+      "start": 21.914,
+      "end": 22.267
+    },
+    {
+      "word": "when",
+      "start": 22.268,
+      "end": 22.62
+    },
+    {
+      "word": "a",
+      "start": 22.621,
+      "end": 22.974
+    },
+    {
+      "word": "caching",
+      "start": 22.975,
+      "end": 23.327
+    },
+    {
+      "word": "layer",
+      "start": 23.328,
+      "end": 23.68
+    },
+    {
+      "word": "is",
+      "start": 23.681,
+      "end": 24.034
+    },
+    {
+      "word": "the",
+      "start": 24.035,
+      "end": 24.387
+    },
+    {
+      "word": "wrong",
+      "start": 24.388,
+      "end": 24.741
+    },
+    {
+      "word": "answer,",
+      "start": 24.742,
+      "end": 25.094
+    },
+    {
+      "word": "when",
+      "start": 25.095,
+      "end": 25.448
+    },
+    {
+      "word": "a",
+      "start": 25.449,
+      "end": 25.801
+    },
+    {
+      "word": "migration",
+      "start": 25.802,
+      "end": 26.155
+    },
+    {
+      "word": "can",
+      "start": 26.156,
+      "end": 26.508
+    },
+    {
+      "word": "wait,",
+      "start": 26.509,
+      "end": 26.862
+    },
+    {
+      "word": "and",
+      "start": 26.863,
+      "end": 27.215
+    },
+    {
+      "word": "when",
+      "start": 27.216,
+      "end": 27.568
+    },
+    {
+      "word": "a",
+      "start": 27.569,
+      "end": 27.922
+    },
+    {
+      "word": "small",
+      "start": 27.923,
+      "end": 28.275
+    },
+    {
+      "word": "script",
+      "start": 28.276,
+      "end": 28.629
+    },
+    {
+      "word": "beats",
+      "start": 28.63,
+      "end": 28.982
+    },
+    {
+      "word": "a",
+      "start": 28.983,
+      "end": 29.336
+    },
+    {
+      "word": "new",
+      "start": 29.337,
+      "end": 29.689
+    },
+    {
+      "word": "service.",
+      "start": 29.69,
+      "end": 30.043
+    },
+    {
+      "word": "The",
+      "start": 30.044,
+      "end": 30.396
+    },
+    {
+      "word": "best",
+      "start": 30.397,
+      "end": 30.75
+    },
+    {
+      "word": "engineers",
+      "start": 30.751,
+      "end": 31.103
+    },
+    {
+      "word": "I",
+      "start": 31.104,
+      "end": 31.456
+    },
+    {
+      "word": "know",
+      "start": 31.457,
+      "end": 31.81
+    },
+    {
+      "word": "right",
+      "start": 31.811,
+      "end": 32.163
+    },
+    {
+      "word": "now",
+      "start": 32.164,
+      "end": 32.517
+    },
+    {
+      "word": "are",
+      "start": 32.518,
+      "end": 32.87
+    },
+    {
+      "word": "aggressively",
+      "start": 32.871,
+      "end": 33.224
+    },
+    {
+      "word": "normal.",
+      "start": 33.225,
+      "end": 33.577
+    },
+    {
+      "word": "They",
+      "start": 33.578,
+      "end": 33.931
+    },
+    {
+      "word": "read",
+      "start": 33.932,
+      "end": 34.284
+    },
+    {
+      "word": "the",
+      "start": 34.285,
+      "end": 34.638
+    },
+    {
+      "word": "whole",
+      "start": 34.639,
+      "end": 34.991
+    },
+    {
+      "word": "system",
+      "start": 34.992,
+      "end": 35.344
+    },
+    {
+      "word": "before",
+      "start": 35.345,
+      "end": 35.698
+    },
+    {
+      "word": "touching",
+      "start": 35.699,
+      "end": 36.051
+    },
+    {
+      "word": "a",
+      "start": 36.052,
+      "end": 36.405
+    },
+    {
+      "word": "line.",
+      "start": 36.406,
+      "end": 36.758
+    },
+    {
+      "word": "They",
+      "start": 36.759,
+      "end": 37.112
+    },
+    {
+      "word": "keep",
+      "start": 37.113,
+      "end": 37.465
+    },
+    {
+      "word": "a",
+      "start": 37.466,
+      "end": 37.819
+    },
+    {
+      "word": "running",
+      "start": 37.82,
+      "end": 38.172
+    },
+    {
+      "word": "model",
+      "start": 38.173,
+      "end": 38.526
+    },
+    {
+      "word": "of",
+      "start": 38.527,
+      "end": 38.879
+    },
+    {
+      "word": "failure",
+      "start": 38.88,
+      "end": 39.232
+    },
+    {
+      "word": "modes",
+      "start": 39.233,
+      "end": 39.586
+    },
+    {
+      "word": "in",
+      "start": 39.587,
+      "end": 39.939
+    },
+    {
+      "word": "their",
+      "start": 39.94,
+      "end": 40.293
+    },
+    {
+      "word": "head.",
+      "start": 40.294,
+      "end": 40.646
+    },
+    {
+      "word": "They",
+      "start": 40.647,
+      "end": 41
+    },
+    {
+      "word": "treat",
+      "start": 41.001,
+      "end": 41.353
+    },
+    {
+      "word": "the",
+      "start": 41.354,
+      "end": 41.707
+    },
+    {
+      "word": "deploy",
+      "start": 41.708,
+      "end": 42.06
+    },
+    {
+      "word": "pipeline",
+      "start": 42.061,
+      "end": 42.414
+    },
+    {
+      "word": "as",
+      "start": 42.415,
+      "end": 42.767
+    },
+    {
+      "word": "part",
+      "start": 42.768,
+      "end": 43.12
+    },
+    {
+      "word": "of",
+      "start": 43.121,
+      "end": 43.474
+    },
+    {
+      "word": "the",
+      "start": 43.475,
+      "end": 43.827
+    },
+    {
+      "word": "product,",
+      "start": 43.828,
+      "end": 44.181
+    },
+    {
+      "word": "not",
+      "start": 44.182,
+      "end": 44.534
+    },
+    {
+      "word": "an",
+      "start": 44.535,
+      "end": 44.888
+    },
+    {
+      "word": "afterthought.",
+      "start": 44.889,
+      "end": 45.241
+    },
+    {
+      "word": "None",
+      "start": 45.242,
+      "end": 45.595
+    },
+    {
+      "word": "of",
+      "start": 45.596,
+      "end": 45.948
+    },
+    {
+      "word": "this",
+      "start": 45.949,
+      "end": 46.302
+    },
+    {
+      "word": "is",
+      "start": 46.303,
+      "end": 46.655
+    },
+    {
+      "word": "nostalgia",
+      "start": 46.656,
+      "end": 47.008
+    },
+    {
+      "word": "for",
+      "start": 47.009,
+      "end": 47.362
+    },
+    {
+      "word": "a",
+      "start": 47.363,
+      "end": 47.715
+    },
+    {
+      "word": "simpler",
+      "start": 47.716,
+      "end": 48.069
+    },
+    {
+      "word": "time.",
+      "start": 48.07,
+      "end": 48.422
+    },
+    {
+      "word": "It",
+      "start": 48.423,
+      "end": 48.776
+    },
+    {
+      "word": "is",
+      "start": 48.777,
+      "end": 49.129
+    },
+    {
+      "word": "a",
+      "start": 49.13,
+      "end": 49.483
+    },
+    {
+      "word": "bet",
+      "start": 49.484,
+      "end": 49.836
+    },
+    {
+      "word": "that",
+      "start": 49.837,
+      "end": 50.19
+    },
+    {
+      "word": "the",
+      "start": 50.191,
+      "end": 50.543
+    },
+    {
+      "word": "leverage",
+      "start": 50.544,
+      "end": 50.896
+    },
+    {
+      "word": "has",
+      "start": 50.897,
+      "end": 51.25
+    },
+    {
+      "word": "moved.",
+      "start": 51.251,
+      "end": 51.603
+    },
+    {
+      "word": "When",
+      "start": 51.604,
+      "end": 51.957
+    },
+    {
+      "word": "execution",
+      "start": 51.958,
+      "end": 52.31
+    },
+    {
+      "word": "gets",
+      "start": 52.311,
+      "end": 52.664
+    },
+    {
+      "word": "cheap,",
+      "start": 52.665,
+      "end": 53.017
+    },
+    {
+      "word": "taste",
+      "start": 53.018,
+      "end": 53.371
+    },
+    {
+      "word": "and",
+      "start": 53.372,
+      "end": 53.724
+    },
+    {
+      "word": "context",
+      "start": 53.725,
+      "end": 54.078
+    },
+    {
+      "word": "get",
+      "start": 54.079,
+      "end": 54.431
+    },
+    {
+      "word": "expensive,",
+      "start": 54.432,
+      "end": 54.784
+    },
+    {
+      "word": "and",
+      "start": 54.785,
+      "end": 55.138
+    },
+    {
+      "word": "the",
+      "start": 55.139,
+      "end": 55.491
+    },
+    {
+      "word": "generalist",
+      "start": 55.492,
+      "end": 55.845
+    },
+    {
+      "word": "is",
+      "start": 55.846,
+      "end": 56.198
+    },
+    {
+      "word": "the",
+      "start": 56.199,
+      "end": 56.552
+    },
+    {
+      "word": "person",
+      "start": 56.553,
+      "end": 56.905
+    },
+    {
+      "word": "who",
+      "start": 56.906,
+      "end": 57.259
+    },
+    {
+      "word": "can",
+      "start": 57.26,
+      "end": 57.612
+    },
+    {
+      "word": "supply",
+      "start": 57.613,
+      "end": 57.966
+    },
+    {
+      "word": "both.",
+      "start": 57.967,
+      "end": 58.319
+    }
+  ]
+}

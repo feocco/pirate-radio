@@ -14,7 +14,7 @@ The app reads configuration from environment variables.
 | `PIRATE_RADIO_FEEDS` | Pirate Wires + Hyperdimensional | JSON array of `{ "id", "name", "type", "url" }` feed configs. `type` is `pirate-wires` or `substack`. |
 | `PIRATE_RADIO_POLL_INTERVAL_MS` | `900000` | Poll interval. |
 | `PIRATE_RADIO_MAX_NOTIFICATIONS_PER_POLL` | `1` | Notification cap per poll. |
-| `PIRATE_RADIO_ENABLE_ALIGNMENT` | `false` | Set to `true` to run the optional post-TTS Whisper word-timestamp prototype. |
+| `PIRATE_RADIO_ENABLE_ALIGNMENT` | `true` | Word-level alignment is on by default. Set to `false` to skip timestamps and highlighting. |
 | `PIRATE_RADIO_DISABLED_PARSERS` | empty | Comma-separated parser ids skipped by `matchParser`. Empty leaves the compiled registry unchanged. Extract does not call `matchParser`. The compiled registry is empty, and the service does not load `src/parsers/domains` at request time. |
 | `DATABASE_URL` | none | Required Postgres connection URL for application identity and per-user state. |
 | `PIRATE_RADIO_OIDC_ISSUER` | none | Required exact Authentik provider issuer URL. |
