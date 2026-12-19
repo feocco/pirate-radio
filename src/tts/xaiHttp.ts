@@ -2,8 +2,21 @@ import { creditExhausted, redactCreditBody } from "../credits.js";
 
 export const XAI_TIMEOUT_MS = 60_000;
 export const XAI_TTS_TIMEOUT_MS = 120_000;
+export const XAI_STT_TIMEOUT_MS = 120_000;
+export const XAI_STT_MAX_TIMEOUT_MS = 15 * 60_000;
+export const XAI_STT_MAX_BYTES = 500_000_000;
 export const XAI_TTS_RETRY_DELAYS_MS = [1_000, 4_000] as const;
 export const XAI_ERROR_BODY_LIMIT = 120;
+
+export function sttTimeoutMs(durationSeconds?: number): number {
+  if (durationSeconds == null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    return XAI_STT_TIMEOUT_MS;
+  }
+  return Math.min(
+    XAI_STT_MAX_TIMEOUT_MS,
+    Math.max(XAI_STT_TIMEOUT_MS, Math.ceil(durationSeconds * 1000) + 60_000),
+  );
+}
 const MP3_BYTES_PER_SECOND = 16_000;
 const XAI_CREDIT_PHRASE = /used all available credits|monthly spending limit|doesn['’]t have any credits/i;
 

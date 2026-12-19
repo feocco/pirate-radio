@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { writeAlignment, type AlignmentResult } from "../src/alignment.js";
+import { sttTimeoutMs, XAI_STT_MAX_TIMEOUT_MS } from "../src/tts/xaiHttp.js";
 
 let tempDir: string | undefined;
 
@@ -93,7 +94,7 @@ describe("audio alignment", () => {
         audioPath,
       }).catch((caught: unknown) => caught);
 
-      expect(timeout).toHaveBeenCalledWith(60_000);
+      expect(timeout).toHaveBeenCalledWith(120_000);
       expect(error).toBeInstanceOf(Error);
       expect((error as Error).message).toBe("xAI stt failed (503)");
       expect((error as Error).message).not.toContain(providerBody);
@@ -106,5 +107,12 @@ describe("audio alignment", () => {
         process.env.XAI_API_KEY = originalKey;
       }
     }
+  });
+
+  test("scales the STT timeout with audio duration and caps long files", () => {
+    expect(sttTimeoutMs()).toBe(120_000);
+    expect(sttTimeoutMs(30)).toBe(120_000);
+    expect(sttTimeoutMs(90)).toBe(150_000);
+    expect(sttTimeoutMs(30 * 60)).toBe(XAI_STT_MAX_TIMEOUT_MS);
   });
 });

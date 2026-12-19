@@ -25,12 +25,13 @@ Follow this order. A later step does not count as proof of an earlier step you s
 | 4. Sign in and library | `npm run verify:drive -- auth` | `<evidenceDir>/library.png` shows the three seeded titles and `<evidenceDir>/auth-me.json` has `demo.reader`. |
 | 5. Article | `npm run verify:drive -- article` | `<evidenceDir>/article.png` shows the generalist title, the opening sentence, and a player duration that is not `00:00`. |
 | 6. Read-along | `npm test -- tests/alignment-match.test.ts tests/reader.test.ts tests/alignment.test.ts tests/tts.test.ts` then `npm run verify:drive -- read-along` | The match tests pass. `<evidenceDir>/read-along.json` records idle opacity `1`, playing spotlight, title/heading/body sync, selection, and `Back to audio`. `<evidenceDir>/read-along-light.png` and `read-along-dark.png` show the playing article. |
-| 7. Add sheet | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the add sheet with an empty field. `GET /queue` has landed on `/`. `<evidenceDir>/queue.json` still lists `Inside Micron's Attempts` with `converted` false. |
-| 8. Queue conversion | `npm run qa` | Playwright reports the Harbor Lights fixture title, body, and player. Screenshot is `output/qa/test-results/**/reader-article.png`. |
-| 9. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all six gates on the committed fixture. |
-| 10. Cleanup | `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` | Those two pids are gone, the database named in the state file is dropped, the scratch directory is gone, and the evidence directory is still there. |
+| 7. Alignment backfill | `npm test -- tests/refresh-alignment.test.ts tests/backfill-alignment.test.ts` then the dry-run in [features/alignment-backfill.md](features/alignment-backfill.md) | Refresh and backfill tests pass. Dry-run of a copied library with one missing alignment file reports `processed` 1 and writes nothing. Dry-run of the scratch library reports `processed` 0 and `skipped` 3. |
+| 8. Add sheet | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the add sheet with an empty field. `GET /queue` has landed on `/`. `<evidenceDir>/queue.json` still lists `Inside Micron's Attempts` with `converted` false. |
+| 9. Queue conversion | `npm run qa` | Playwright reports the Harbor Lights fixture title, body, and player. Screenshot is `output/qa/test-results/**/reader-article.png`. |
+| 10. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all six gates on the committed fixture. |
+| 11. Cleanup | `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` | Those two pids are gone, the database named in the state file is dropped, the scratch directory is gone, and the evidence directory is still there. |
 
-`npm run verify:drive -- all` runs steps 3 through 7 in one browser session. Run steps 8 and 9 yourself. They do not use the scratch service. The unit half of step 6 also does not use the scratch service.
+`npm run verify:drive -- all` runs steps 3 through 6 and step 8 in one browser session. Run steps 7, 9, 10, and 11 yourself. Steps 7, 9, and 10 do not use the scratch service. The unit half of step 6 also does not use the scratch service.
 
 Read [features/README.md](features/README.md) before driving. Each feature file is the recipe. Do not mark a feature verified because a different entry point happened to work.
 
@@ -125,6 +126,8 @@ Run cleanup after a failed launch too. The launch command does that itself when 
 - `npm run verify:drive -- all` drives health, sign-in, the library, one article, read-along highlighting, and the add sheet.
 - `npm run verify:drive -- health` drives one step. The same script accepts `auth`, `article`, `read-along`, or `queue`.
 - `npm test -- tests/alignment-match.test.ts tests/reader.test.ts tests/alignment.test.ts tests/tts.test.ts` is the read-along match and timestamp proof.
+- `npm test -- tests/refresh-alignment.test.ts tests/backfill-alignment.test.ts` is the refresh and alignment backfill proof.
+- `npm run backfill:alignment -- --dry-run --library-dir <libraryDir>` reports which scratch articles still need alignment.
 - `npm run qa` is the queue conversion proof.
 - `npm test -- tests/first-things-criteria.test.ts` is the parser criteria proof.
 

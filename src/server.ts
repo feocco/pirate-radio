@@ -837,6 +837,7 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
           regenerateAudio,
           synthesize: provider ? providerSynthesizer(provider) : undefined,
           generateThumbnail: createXaiImageGenerator(),
+          enableAlignment: options.config.enableAlignment,
         });
         if (notify && result.libraryItem) {
           await sendNotification(
