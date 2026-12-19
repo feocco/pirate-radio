@@ -52,7 +52,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadio
     haUrl: env.HA_URL,
     haLongLivedToken: env.HA_LONG_LIVED_TOKEN,
     reauthUrl: env.PIRATE_RADIO_REAUTH_URL,
-    enableAlignment: env.PIRATE_RADIO_ENABLE_ALIGNMENT === "true",
+    enableAlignment: env.PIRATE_RADIO_ENABLE_ALIGNMENT !== "false",
     databaseUrl: env.DATABASE_URL,
     oidcIssuer: env.PIRATE_RADIO_OIDC_ISSUER,
     oidcClientId: env.PIRATE_RADIO_OIDC_CLIENT_ID,

@@ -69,7 +69,8 @@ login-required notification that opens the Tailnet-only reauth browser.
 - `src/haActions.ts`: Home Assistant WebSocket listener.
 - `src/workflow.ts`: article decision handling.
 - `src/assets.ts`: article image caching and asset content types.
-- `src/alignment.ts`: optional xAI STT word-timing artifact writer (TTS timestamps preferred).
+- `src/alignment.ts`: xAI STT word-timing artifact writer (TTS timestamps preferred).
+- `src/alignmentMatch.ts`: maps timed words onto article title, heading, and body spans.
 - `src/tts/`: provider interface and xAI implementation.
 - `src/library.ts`: durable manifest writer.
 - `src/mediaPlayer.ts`: shared Shikwasa media player for library and article
@@ -151,10 +152,12 @@ recovery path.
 The browser may fall back to user-keyed `localStorage` if a progress read fails,
 but normal cross-device state is `GET/PUT /progress/<slug>` in Postgres.
 
-## Alignment Prototype
+## Alignment
 
 xAI speech generation can return word timing metadata when
-`with_timestamps` is enabled on TTS. The optional prototype prefers those
-timestamps from synthesis. When they are unavailable, it falls back to the
-generated MP3 as input to xAI speech-to-text. The reader consumes alignment JSON only when present and
-falls back to ordinary article text otherwise.
+`with_timestamps` is enabled on TTS. Alignment is on unless
+`PIRATE_RADIO_ENABLE_ALIGNMENT=false`. Synthesis timestamps are preferred.
+When they are unavailable, the generated MP3 is sent to xAI speech-to-text.
+The article page matches those timed words to title, heading, and body spans
+and highlights the spoken word while audio plays. Articles without alignment
+JSON stay ordinary reading pages.

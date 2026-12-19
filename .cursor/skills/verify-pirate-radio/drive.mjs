@@ -174,24 +174,66 @@ async function articleChecks(page, state) {
   log(state.evidenceDir, "progress 100");
 }
 
-function articleAudio(page) {
-  return page.locator("#article-player audio");
+function playerRoot(page) {
+  return page.locator("#article-player .shk");
 }
 
 async function wordOpacity(page, selector) {
   return page.locator(selector).first().evaluate((node) => Number(getComputedStyle(node).opacity));
 }
 
+async function playerSeconds(page) {
+  const text = (await page.locator("#article-player .shk-time_now").innerText()).trim();
+  const parts = text.split(":").map(Number);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return (parts[0] || 0) * 60 + (parts[1] || 0);
+}
+
+async function playerDuration(page) {
+  const text = (await page.locator("#article-player .shk-time_duration").innerText()).trim();
+  const parts = text.split(":").map(Number);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return (parts[0] || 0) * 60 + (parts[1] || 0);
+}
+
+async function ensurePlaying(page) {
+  if ((await playerRoot(page).getAttribute("data-play")) !== "playing") {
+    await page.locator("#article-player .shk-btn_toggle").click();
+  }
+  await page.waitForFunction(() => document.querySelector("#article-player .shk")?.getAttribute("data-play") === "playing", null, { timeout: 10000 });
+}
+
+async function ensurePaused(page) {
+  if ((await playerRoot(page).getAttribute("data-play")) === "playing") {
+    await page.locator("#article-player .shk-btn_toggle").click();
+  }
+  await page.waitForFunction(() => document.querySelector("#article-player .shk")?.getAttribute("data-play") !== "playing", null, { timeout: 5000 });
+}
+
 async function seekAndPlay(page, seconds) {
-  await articleAudio(page).evaluate(async (audio, time) => {
-    audio.pause();
-    audio.currentTime = time;
-    await audio.play();
-  }, seconds);
+  const duration = await playerDuration(page);
+  assert(duration > 0, "player duration missing");
+  const bar = page.locator("#article-player .shk-bar");
+  const box = await bar.boundingBox();
+  assert(box, "progress bar missing");
+  const ratio = Math.min(0.99, Math.max(0.01, seconds / duration));
+  await bar.click({ position: { x: Math.max(1, box.width * ratio), y: Math.max(1, box.height / 2) } });
+  await ensurePlaying(page);
 }
 
 async function currentWordText(page) {
   return page.locator(".word.current").first().innerText();
+}
+
+async function waitForCurrentWord(page, expected, seconds) {
+  await seekAndPlay(page, seconds);
+  const handle = await page.waitForFunction((word) => {
+    const text = document.querySelector(".word.current")?.textContent ?? "";
+    return text.replace(/[^A-Za-z]/g, "") === word ? text : "";
+  }, expected, { timeout: 5000 });
+  const current = await handle.jsonValue();
+  assert(String(current).replace(/[^A-Za-z]/g, "") === expected, `sync highlighted ${current}, expected ${expected}`);
+  return String(current);
 }
 
 async function readAlongChecks(page, state) {
@@ -217,13 +259,15 @@ async function readAlongChecks(page, state) {
   assert(await page.locator("#back-to-audio").count() === 0 || await page.locator("#back-to-audio").isHidden(), "Back to audio visible while idle");
 
   const neighbor = page.locator("#story-body p .word").nth(3);
-  const beforeBox = await neighbor.boundingBox();
-  await page.locator("#article-player .shk-btn_toggle").click();
-  await page.waitForFunction(() => {
-    const audio = document.querySelector("#article-player audio");
-    return Boolean(audio && !audio.paused && audio.currentTime > 0);
-  }, null, { timeout: 10000 });
+  const beforeBox = await neighbor.evaluate((node) => ({ x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }));
+  await ensurePlaying(page);
   await page.waitForFunction(() => document.querySelector(".word.current"), null, { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    const other = Array.from(document.querySelectorAll(".word")).find((node) => node !== current && !sentence?.contains(node));
+    return Boolean(other && Number(getComputedStyle(other).opacity) < 0.4);
+  }, null, { timeout: 5000 });
 
   const playing = await page.evaluate(() => {
     const current = document.querySelector(".word.current");
@@ -243,8 +287,7 @@ async function readAlongChecks(page, state) {
   assert(playing.sentenceOpacity === 1, `active sentence opacity ${playing.sentenceOpacity}`);
   assert(playing.otherOpacity > 0.3 && playing.otherOpacity < 0.4, `inactive opacity ${playing.otherOpacity}`);
   assert(playing.underline.includes("inset"), `active word underline missing: ${playing.underline}`);
-  const afterBox = await neighbor.boundingBox();
-  assert(beforeBox && afterBox, "neighbor word box missing");
+  const afterBox = await neighbor.evaluate((node) => ({ x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }));
   assert(Math.abs(beforeBox.x - afterBox.x) < 1 && Math.abs(beforeBox.y - afterBox.y) < 1, "highlight shifted layout");
   assert(Math.abs(beforeBox.width - afterBox.width) < 1 && Math.abs(beforeBox.height - afterBox.height) < 1, "highlight changed word size");
 
@@ -253,17 +296,11 @@ async function readAlongChecks(page, state) {
   const bodyStamp = alignment.words.find((word) => String(word.word).replace(/[^A-Za-z]/g, "") === article.bodyWord);
   assert(titleStamp && headingStamp && bodyStamp, "alignment missing title, heading, or body stamp");
 
-  await seekAndPlay(page, titleStamp.start + 0.01);
-  await page.waitForFunction((expected) => document.querySelector(".word.current")?.textContent?.replace(/[^A-Za-z]/g, "") === expected, article.titleWord, { timeout: 5000 });
-  const titleCurrent = await currentWordText(page);
-  await seekAndPlay(page, headingStamp.start + 0.01);
-  await page.waitForFunction((expected) => document.querySelector(".word.current")?.textContent?.replace(/[^A-Za-z]/g, "") === expected, article.headingWord, { timeout: 5000 });
-  const headingCurrent = await currentWordText(page);
-  await seekAndPlay(page, bodyStamp.start + 0.01);
-  await page.waitForFunction((expected) => document.querySelector(".word.current")?.textContent?.replace(/[^A-Za-z]/g, "") === expected, article.bodyWord, { timeout: 5000 });
-  const bodyCurrent = await currentWordText(page);
+  const titleCurrent = await waitForCurrentWord(page, article.titleWord, titleStamp.start + 0.01);
+  const headingCurrent = await waitForCurrentWord(page, article.headingWord, headingStamp.start + 0.01);
+  const bodyCurrent = await waitForCurrentWord(page, article.bodyWord, bodyStamp.start + 0.01);
 
-  await articleAudio(page).evaluate((audio) => audio.pause());
+  await ensurePaused(page);
   await page.waitForFunction(() => {
     const word = document.querySelector("#story-body p .word");
     return word && Number(getComputedStyle(word).opacity) === 1;
@@ -281,15 +318,22 @@ async function readAlongChecks(page, state) {
   });
   const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
   assert(selected.includes(article.opening), "text selection failed");
-  const timeBeforeClick = await articleAudio(page).evaluate((audio) => audio.currentTime);
+  const timeBeforeClick = await playerSeconds(page);
   await page.locator("#story-body p .word").nth(2).click();
-  const timeAfterClick = await articleAudio(page).evaluate((audio) => audio.currentTime);
-  assert(Math.abs(timeAfterClick - timeBeforeClick) < 0.05, "clicking a word sought the audio");
+  const timeAfterClick = await playerSeconds(page);
+  assert(Math.abs(timeAfterClick - timeBeforeClick) < 1.1, "clicking a word sought the audio");
 
   const lateStamp = alignment.words[alignment.words.length - 8] ?? bodyStamp;
   await seekAndPlay(page, lateStamp.start + 0.01);
   await page.waitForFunction(() => document.querySelector(".word.current"), null, { timeout: 5000 });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => {
+    const panel = document.querySelector(".player-panel");
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    if (!panel || !sentence) return false;
+    const top = sentence.getBoundingClientRect().top;
+    return top >= panel.getBoundingClientRect().bottom - 2 && top < window.innerHeight * 0.75;
+  }, null, { timeout: 5000 });
   const band = await page.evaluate(() => {
     const panel = document.querySelector(".player-panel");
     const current = document.querySelector(".word.current");
@@ -305,6 +349,12 @@ async function readAlongChecks(page, state) {
 
   await page.mouse.wheel(0, 480);
   await page.locator("#back-to-audio").waitFor({ state: "visible", timeout: 5000 });
+  await page.waitForFunction(() => {
+    const first = window.scrollY;
+    return new Promise((resolve) => {
+      window.setTimeout(() => resolve(Math.abs(window.scrollY - first) < 2), 200);
+    });
+  }, null, { timeout: 5000 });
   const scrollAfterManual = await page.evaluate(() => window.scrollY);
   await page.waitForTimeout(500);
   const scrollHeld = await page.evaluate(() => window.scrollY);
@@ -312,6 +362,13 @@ async function readAlongChecks(page, state) {
 
   await page.locator("#back-to-audio").click();
   await page.locator("#back-to-audio").waitFor({ state: "hidden", timeout: 5000 });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector(".player-panel");
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    if (!panel || !sentence) return false;
+    return sentence.getBoundingClientRect().top >= panel.getBoundingClientRect().bottom - 2;
+  }, null, { timeout: 5000 });
   const bandAfterBack = await page.evaluate(() => {
     const panel = document.querySelector(".player-panel");
     const current = document.querySelector(".word.current");
@@ -326,7 +383,12 @@ async function readAlongChecks(page, state) {
   await page.screenshot({ path: path.join(state.evidenceDir, "read-along-light.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: path.join(state.evidenceDir, "read-along-dark.png"), fullPage: true });
-  const darkInactive = await wordOpacity(page, "#story-body p .word:not(.current)");
+  const darkInactive = await page.evaluate(() => {
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    const other = Array.from(document.querySelectorAll("#story-body .word")).find((node) => !sentence?.contains(node));
+    return other ? Number(getComputedStyle(other).opacity) : 1;
+  });
   assert(darkInactive > 0.3 && darkInactive < 0.4, `dark inactive opacity ${darkInactive}`);
 
   writeJson(state.evidenceDir, "read-along.json", {

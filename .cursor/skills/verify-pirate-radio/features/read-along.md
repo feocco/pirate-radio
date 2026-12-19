@@ -43,7 +43,7 @@ Preconditions:
 ## Gotchas
 
 - Seed audio is the committed MP3. The scratch stack has no xAI key. Alignment JSON is a fixture timed against that file's duration, not a live TTS call.
-- `#article-player audio` is the media element. Drive play and seek through that element after the shared player has mounted.
+- Shikwasa does not put an `<audio>` node in the article DOM. Drive play and pause with `#article-player .shk-btn_toggle`, read time from `.shk-time_now`, and seek with `.shk-bar`.
 - A short desktop viewport can keep the whole seed article on screen. Use a short viewport for the scroll checks.
 - `notes-on-shipping-audio` may have no alignment file. That article must stay fully opaque and must not load a missing highlight script as a page error.
 - Do not click `Delete article`. Do not point this step at a deployed host.
