@@ -22,6 +22,7 @@ This directory is the maintained source for verifying Pirate Radio. Read this in
 - Queue conversion goes through `npm run qa`, which boots a second, hermetic stack.
 - Parser criteria go through `npm test -- tests/first-things-criteria.test.ts`.
 - Read-along match cases go through `npm test -- tests/alignment-match.test.ts tests/reader.test.ts tests/alignment.test.ts tests/tts.test.ts`. The browser half is `npm run verify:drive -- read-along`.
+- Alignment backfill goes through `npm test -- tests/refresh-alignment.test.ts tests/backfill-alignment.test.ts` and `npm run backfill:alignment -- --dry-run --library-dir <libraryDir>`.
 - Cleanup may remove the scratch database and `/tmp` directory. It must not remove proof files.
 
 ## Proof and skip reporting
@@ -43,5 +44,6 @@ Each feature file starts with an H1 and one paragraph. It then uses these H2 hea
 - [Sign in and library](./auth-and-reader.md) checks the dev sign-in, the session, and the three seeded cards.
 - [Article](./article.md) opens one seeded article, its player, and its saved progress.
 - [Read-along](./read-along.md) plays that article and checks word highlighting, selection, and follow-scroll.
+- [Alignment backfill](./alignment-backfill.md) checks refresh and library backfill for articles that have audio and no alignment JSON.
 - [Queue](./queue.md) checks the add sheet and the `/queue` redirect on the scratch stack, and conversion through `npm run qa`.
 - [Parser criteria](./parser-criteria.md) runs the First Things fixture through `evaluateCriteria`.

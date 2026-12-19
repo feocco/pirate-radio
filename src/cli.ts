@@ -10,6 +10,7 @@ import { PirateRadioDatabase } from "./database.js";
 import { writeStoryOutputs } from "./output.js";
 import { PirateRadioService } from "./server.js";
 import { looksLikeUrl, readStoryJson } from "./storyFile.js";
+import { backfillAlignment } from "./backfillAlignment.js";
 import { backfillThumbnails } from "./thumbnailBackfill.js";
 import { createTtsProvider, createXaiImageGenerator, DEFAULT_TTS_PROVIDER } from "./tts/index.js";
 import type { Story } from "./types.js";
@@ -145,6 +146,36 @@ program
     }
     const service = new PirateRadioService({ config: configFromEnv() });
     await service.decide(slug, decision);
+  });
+
+program
+  .command("backfill-alignment")
+  .description("Write alignment JSON for library articles that have audio and no alignment. Idempotent.")
+  .option("--slug <slug>", "Backfill one article")
+  .option("--limit <n>", "Maximum articles to align in this run")
+  .option("--concurrency <n>", "Parallel STT requests", "1")
+  .option("--dry-run", "Print the articles that would be aligned without writing files", false)
+  .option("--force", "Re-align even when alignment is already present", false)
+  .option("--library-dir <dir>", "Library directory")
+  .action(async (options: {
+    slug?: string;
+    limit?: string;
+    concurrency?: string;
+    dryRun?: boolean;
+    force?: boolean;
+    libraryDir?: string;
+  }) => {
+    const config = configFromEnv();
+    const report = await backfillAlignment({
+      libraryDir: options.libraryDir ?? config.libraryDir,
+      slug: options.slug,
+      limit: options.limit != null ? Number(options.limit) : undefined,
+      concurrency: options.concurrency != null ? Number(options.concurrency) : 1,
+      dryRun: options.dryRun === true,
+      force: options.force === true,
+    });
+    console.log(JSON.stringify(report, null, 2));
+    if (report.failed.length > 0) process.exitCode = 1;
   });
 
 program

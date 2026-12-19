@@ -76,6 +76,7 @@ npm run cli -- migrate-progress --user-id <id>
 npm run cli -- export-progress --user-id <id>
 npm run cli -- propose-adapter "<url>"
 npm run cli -- backfill-thumbnails --dry-run
+npm run cli -- backfill-alignment --dry-run
 ```
 
 `propose-adapter` opens a pull request and does not merge it. `login` writes
@@ -160,7 +161,9 @@ runtime configuration in `homelab-config`.
   The additive `propose-adapter` command opens a host adapter PR and does not
   merge it. The additive `backfill-thumbnails` command stores a local thumbnail
   for each library article that does not have one. It does not delete library
-  files.
+  files. The additive `backfill-alignment` command writes alignment JSON for
+  library articles that have audio and no alignment. It is idempotent and does
+  not delete library files.
 
 ## Verification
 

@@ -263,6 +263,21 @@ Word-level highlighting is on by default. Synthesis requests xAI TTS with
 falls back to xAI speech-to-text. Set `PIRATE_RADIO_ENABLE_ALIGNMENT=false` to
 skip alignment.
 
+Articles ingested before alignment was enabled keep their MP3 and have no
+`alignment/<slug>.json`. Refreshing such an article writes alignment from the
+existing audio. `backfill-alignment` does the same for the library. It skips
+items that already have `hasAlignment: true` and a valid alignment file, writes
+`index.json` after each article, and continues when one file fails. `--dry-run`
+prints the work without calling speech-to-text. `--slug`, `--limit`,
+`--concurrency`, and `--force` are supported. Live MP3s stay under the xAI
+speech-to-text 500 MB upload limit, so the command sends each file in one
+request and uses a duration-based timeout.
+
+```bash
+npm run backfill:alignment -- --dry-run
+npm run cli -- backfill-alignment --slug return-of-the-generalist-engineer
+```
+
 For manual backfills after relogin, refresh and regenerate an existing library
 item with:
 

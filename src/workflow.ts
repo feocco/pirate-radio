@@ -1,7 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { writeJsonAtomic } from "./atomicWrite.js";
 import { join } from "node:path";
-import { writeAlignment } from "./alignment.js";
+import {
+  alignmentFilePath,
+  readAlignmentWords,
+  writeAlignment,
+  type AlignmentResult,
+} from "./alignment.js";
 import { cacheStoryImage } from "./assets.js";
 import { isStoredPodcastEnclosureUrl, type PirateArticle } from "./feed.js";
 import { appendLibraryItem, type LibraryItem } from "./library.js";
@@ -44,6 +49,8 @@ export interface RefreshLibraryArticleInput {
   regenerateAudio?: boolean;
   synthesize?: (request: TtsRequest) => Promise<TtsResult>;
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
+  enableAlignment?: boolean;
+  transcribe?: (audioPath: string) => Promise<AlignmentResult>;
 }
 
 export interface RefreshLibraryArticleResult {
@@ -322,6 +329,8 @@ export async function refreshLibraryArticle(
 
   let audioPath = item.audioPath;
   let estimatedCostUsd = item.estimatedCostUsd;
+  let ttsWords: TtsResult["words"];
+  const enableAlignment = input.enableAlignment !== false;
   if (input.regenerateAudio) {
     if (!input.synthesize) {
       throw new Error("Cannot regenerate audio without a synthesizer.");
@@ -331,10 +340,22 @@ export async function refreshLibraryArticle(
       text: story.text,
       outputPath: item.audioPath,
       allowOverBudget: false,
+      ...(enableAlignment ? { includeTimestamps: true } : {}),
     });
     audioPath = ttsResult.outputPath;
     estimatedCostUsd = ttsResult.estimatedCostUsd;
+    ttsWords = ttsResult.words;
   }
+
+  const alignment = await refreshAlignment({
+    libraryDir: input.libraryDir,
+    item,
+    audioPath,
+    enableAlignment,
+    regenerateAudio: Boolean(input.regenerateAudio),
+    words: ttsWords,
+    transcribe: input.transcribe,
+  });
 
   const nextManifest = await appendLibraryItem(input.libraryDir, {
     slug: item.slug,
@@ -348,9 +369,9 @@ export async function refreshLibraryArticle(
     jsonPath: item.jsonPath,
     textPath: item.textPath,
     ...libraryImageFields(story, { imageWidth, imageHeight }),
-    alignmentPath: item.alignmentPath,
-    alignmentUrl: item.alignmentUrl,
-    hasAlignment: item.hasAlignment,
+    alignmentPath: alignment?.alignmentPath,
+    alignmentUrl: alignment?.alignmentUrl,
+    hasAlignment: Boolean(alignment),
     tagline: story.tagline,
     sectionTitles: story.sectionTitles,
     publishedAt: item.publishedAt,
@@ -494,16 +515,60 @@ async function tryWriteAlignment(
   libraryDir: string,
   slug: string,
   ttsResult: TtsResult,
+  transcribe?: (audioPath: string) => Promise<AlignmentResult>,
 ): Promise<{ alignmentPath: string; alignmentUrl: string } | undefined> {
   try {
     return await writeAlignment({
       libraryDir,
       slug,
       audioPath: ttsResult.outputPath,
+      transcribe,
       ...(ttsResult.words ? { words: ttsResult.words } : {}),
     });
   } catch (error) {
     console.warn(`[pirate-radio] alignment failed for ${slug}: ${(error as Error).message}`);
     return undefined;
+  }
+}
+
+async function refreshAlignment(input: {
+  libraryDir: string;
+  item: LibraryItem;
+  audioPath: string;
+  enableAlignment: boolean;
+  regenerateAudio: boolean;
+  words?: TtsResult["words"];
+  transcribe?: (audioPath: string) => Promise<AlignmentResult>;
+}): Promise<{ alignmentPath: string; alignmentUrl: string } | undefined> {
+  const existingPath = input.item.alignmentPath ?? alignmentFilePath(input.libraryDir, input.item.slug);
+  const existingWords = await readAlignmentWords(existingPath);
+  const existing = existingWords
+    ? {
+        alignmentPath: existingPath,
+        alignmentUrl: input.item.alignmentUrl ?? `/alignment/${input.item.slug}.json`,
+      }
+    : undefined;
+
+  if (!input.enableAlignment) {
+    return existing ?? (input.item.hasAlignment && input.item.alignmentPath && input.item.alignmentUrl
+      ? { alignmentPath: input.item.alignmentPath, alignmentUrl: input.item.alignmentUrl }
+      : undefined);
+  }
+
+  if (!input.regenerateAudio && existing) {
+    return existing;
+  }
+
+  try {
+    return await writeAlignment({
+      libraryDir: input.libraryDir,
+      slug: input.item.slug,
+      audioPath: input.audioPath,
+      transcribe: input.transcribe,
+      ...(input.words ? { words: input.words } : {}),
+    });
+  } catch (error) {
+    console.warn(`[pirate-radio] alignment failed for ${input.item.slug}: ${(error as Error).message}`);
+    return input.regenerateAudio ? undefined : existing;
   }
 }

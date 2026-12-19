@@ -82,6 +82,36 @@ export async function backfillLibraryDurations(libraryDir: string): Promise<Libr
   return queueManifestWrite(libraryDir, () => backfillLibraryDurationsLocked(libraryDir));
 }
 
+export async function updateLibraryAlignment(
+  libraryDir: string,
+  slug: string,
+  alignment: {
+    alignmentPath: string;
+    alignmentUrl: string;
+  },
+): Promise<LibraryItem | undefined> {
+  return queueManifestWrite(libraryDir, async () => {
+    const manifest = await readLibraryManifest(libraryDir);
+    const index = manifest.items.findIndex((item) => item.slug === slug);
+    const current = manifest.items[index];
+    if (index < 0 || !current) return undefined;
+    const next: LibraryItem = {
+      ...current,
+      alignmentPath: alignment.alignmentPath,
+      alignmentUrl: alignment.alignmentUrl,
+      hasAlignment: true,
+    };
+    const items = manifest.items.slice();
+    items[index] = next;
+    await writeManifest(libraryDir, {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      items,
+    });
+    return next;
+  });
+}
+
 export async function updateLibraryThumbnail(
   libraryDir: string,
   slug: string,
