@@ -10,6 +10,10 @@ const expectedArticles = [
     slug: "return-of-the-generalist-engineer",
     title: "The Quiet Return of the Generalist Engineer",
     opening: "For a decade the industry rewarded specialization.",
+    heading: "The tide turns",
+    titleWord: "Quiet",
+    headingWord: "tide",
+    bodyWord: "specialization",
   },
   {
     slug: "regulators-discover-the-data-center",
@@ -22,7 +26,7 @@ const expectedArticles = [
 ];
 
 const step = process.argv[2] ?? "all";
-const knownSteps = new Set(["all", "health", "auth", "article", "queue"]);
+const knownSteps = new Set(["all", "health", "auth", "article", "read-along", "queue"]);
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -170,6 +174,180 @@ async function articleChecks(page, state) {
   log(state.evidenceDir, "progress 100");
 }
 
+function articleAudio(page) {
+  return page.locator("#article-player audio");
+}
+
+async function wordOpacity(page, selector) {
+  return page.locator(selector).first().evaluate((node) => Number(getComputedStyle(node).opacity));
+}
+
+async function seekAndPlay(page, seconds) {
+  await articleAudio(page).evaluate(async (audio, time) => {
+    audio.pause();
+    audio.currentTime = time;
+    await audio.play();
+  }, seconds);
+}
+
+async function currentWordText(page) {
+  return page.locator(".word.current").first().innerText();
+}
+
+async function readAlongChecks(page, state) {
+  const article = expectedArticles[0];
+  await page.setViewportSize({ width: 390, height: 640 });
+  if (!page.url().includes(`/article/${article.slug}`)) {
+    await page.goto(`${state.publicUrl}/article/${article.slug}`, { waitUntil: "domcontentloaded" });
+  }
+  const alignmentResponse = await page.request.get(`${state.publicUrl}/alignment/${article.slug}.json`);
+  assert(alignmentResponse.status() === 200, `alignment status ${alignmentResponse.status()}`);
+  const alignment = await alignmentResponse.json();
+  assert(Array.isArray(alignment.words) && alignment.words.length > 0, "alignment words missing");
+
+  await page.locator(".article-hero h1 .word").first().waitFor();
+  await page.locator("#story-body h2 .word").first().waitFor();
+  await page.locator("#story-body p .word").first().waitFor();
+  assert((await page.locator(".article-hero h1").innerText()) === article.title, "read-along title mismatch");
+  assert((await page.locator("#story-body h2").innerText()) === article.heading, "read-along heading mismatch");
+
+  const idleTitle = await wordOpacity(page, ".article-hero h1 .word");
+  const idleBody = await wordOpacity(page, "#story-body p .word");
+  assert(idleTitle === 1 && idleBody === 1, `idle opacity title=${idleTitle} body=${idleBody}`);
+  assert(await page.locator("#back-to-audio").count() === 0 || await page.locator("#back-to-audio").isHidden(), "Back to audio visible while idle");
+
+  const neighbor = page.locator("#story-body p .word").nth(3);
+  const beforeBox = await neighbor.boundingBox();
+  await page.locator("#article-player .shk-btn_toggle").click();
+  await page.waitForFunction(() => {
+    const audio = document.querySelector("#article-player audio");
+    return Boolean(audio && !audio.paused && audio.currentTime > 0);
+  }, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector(".word.current"), null, { timeout: 10000 });
+
+  const playing = await page.evaluate(() => {
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    const other = Array.from(document.querySelectorAll(".word")).find((node) => node !== current && !sentence?.contains(node));
+    const currentStyle = current ? getComputedStyle(current) : undefined;
+    return {
+      current: current?.textContent ?? "",
+      currentOpacity: current ? Number(currentStyle.opacity) : 0,
+      otherOpacity: other ? Number(getComputedStyle(other).opacity) : 1,
+      sentenceOpacity: sentence ? Number(getComputedStyle(sentence).opacity) : 0,
+      underline: currentStyle?.boxShadow ?? "",
+    };
+  });
+  assert(playing.current, "no current word while playing");
+  assert(playing.currentOpacity === 1, `active word opacity ${playing.currentOpacity}`);
+  assert(playing.sentenceOpacity === 1, `active sentence opacity ${playing.sentenceOpacity}`);
+  assert(playing.otherOpacity > 0.3 && playing.otherOpacity < 0.4, `inactive opacity ${playing.otherOpacity}`);
+  assert(playing.underline.includes("inset"), `active word underline missing: ${playing.underline}`);
+  const afterBox = await neighbor.boundingBox();
+  assert(beforeBox && afterBox, "neighbor word box missing");
+  assert(Math.abs(beforeBox.x - afterBox.x) < 1 && Math.abs(beforeBox.y - afterBox.y) < 1, "highlight shifted layout");
+  assert(Math.abs(beforeBox.width - afterBox.width) < 1 && Math.abs(beforeBox.height - afterBox.height) < 1, "highlight changed word size");
+
+  const titleStamp = alignment.words.find((word) => String(word.word).replace(/[^A-Za-z]/g, "") === article.titleWord);
+  const headingStamp = alignment.words.find((word) => String(word.word).replace(/[^A-Za-z]/g, "") === article.headingWord);
+  const bodyStamp = alignment.words.find((word) => String(word.word).replace(/[^A-Za-z]/g, "") === article.bodyWord);
+  assert(titleStamp && headingStamp && bodyStamp, "alignment missing title, heading, or body stamp");
+
+  await seekAndPlay(page, titleStamp.start + 0.01);
+  await page.waitForFunction((expected) => document.querySelector(".word.current")?.textContent?.replace(/[^A-Za-z]/g, "") === expected, article.titleWord, { timeout: 5000 });
+  const titleCurrent = await currentWordText(page);
+  await seekAndPlay(page, headingStamp.start + 0.01);
+  await page.waitForFunction((expected) => document.querySelector(".word.current")?.textContent?.replace(/[^A-Za-z]/g, "") === expected, article.headingWord, { timeout: 5000 });
+  const headingCurrent = await currentWordText(page);
+  await seekAndPlay(page, bodyStamp.start + 0.01);
+  await page.waitForFunction((expected) => document.querySelector(".word.current")?.textContent?.replace(/[^A-Za-z]/g, "") === expected, article.bodyWord, { timeout: 5000 });
+  const bodyCurrent = await currentWordText(page);
+
+  await articleAudio(page).evaluate((audio) => audio.pause());
+  await page.waitForFunction(() => {
+    const word = document.querySelector("#story-body p .word");
+    return word && Number(getComputedStyle(word).opacity) === 1;
+  }, null, { timeout: 5000 });
+  const pausedOpacity = await wordOpacity(page, "#story-body p .word");
+  assert(pausedOpacity === 1, `paused opacity ${pausedOpacity}`);
+
+  const bodyParagraph = page.locator("#story-body p").first();
+  await bodyParagraph.evaluate((node) => {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+  assert(selected.includes(article.opening), "text selection failed");
+  const timeBeforeClick = await articleAudio(page).evaluate((audio) => audio.currentTime);
+  await page.locator("#story-body p .word").nth(2).click();
+  const timeAfterClick = await articleAudio(page).evaluate((audio) => audio.currentTime);
+  assert(Math.abs(timeAfterClick - timeBeforeClick) < 0.05, "clicking a word sought the audio");
+
+  const lateStamp = alignment.words[alignment.words.length - 8] ?? bodyStamp;
+  await seekAndPlay(page, lateStamp.start + 0.01);
+  await page.waitForFunction(() => document.querySelector(".word.current"), null, { timeout: 5000 });
+  await page.waitForTimeout(400);
+  const band = await page.evaluate(() => {
+    const panel = document.querySelector(".player-panel");
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    if (!panel || !sentence) return undefined;
+    const panelBox = panel.getBoundingClientRect();
+    const sentenceBox = sentence.getBoundingClientRect();
+    return { panelBottom: panelBox.bottom, sentenceTop: sentenceBox.top, sentenceBottom: sentenceBox.bottom, view: window.innerHeight };
+  });
+  assert(band, "active sentence missing for follow-scroll");
+  assert(band.sentenceTop >= band.panelBottom - 2, "active sentence hid under the player");
+  assert(band.sentenceTop < band.view * 0.75, "active sentence not in the reading band");
+
+  await page.mouse.wheel(0, 480);
+  await page.locator("#back-to-audio").waitFor({ state: "visible", timeout: 5000 });
+  const scrollAfterManual = await page.evaluate(() => window.scrollY);
+  await page.waitForTimeout(500);
+  const scrollHeld = await page.evaluate(() => window.scrollY);
+  assert(Math.abs(scrollHeld - scrollAfterManual) < 8, "auto-scroll continued after a manual scroll");
+
+  await page.locator("#back-to-audio").click();
+  await page.locator("#back-to-audio").waitFor({ state: "hidden", timeout: 5000 });
+  const bandAfterBack = await page.evaluate(() => {
+    const panel = document.querySelector(".player-panel");
+    const current = document.querySelector(".word.current");
+    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
+    if (!panel || !sentence) return undefined;
+    return { panelBottom: panel.getBoundingClientRect().bottom, sentenceTop: sentence.getBoundingClientRect().top };
+  });
+  assert(bandAfterBack, "active sentence missing after Back to audio");
+  assert(bandAfterBack.sentenceTop >= bandAfterBack.panelBottom - 2, "Back to audio left the sentence under the player");
+
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.screenshot({ path: path.join(state.evidenceDir, "read-along-light.png"), fullPage: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: path.join(state.evidenceDir, "read-along-dark.png"), fullPage: true });
+  const darkInactive = await wordOpacity(page, "#story-body p .word:not(.current)");
+  assert(darkInactive > 0.3 && darkInactive < 0.4, `dark inactive opacity ${darkInactive}`);
+
+  writeJson(state.evidenceDir, "read-along.json", {
+    alignmentWords: alignment.words.length,
+    idleTitle,
+    idleBody,
+    playing,
+    titleCurrent,
+    headingCurrent,
+    bodyCurrent,
+    pausedOpacity,
+    selected: selected.slice(0, 80),
+    clickSeekDelta: timeAfterClick - timeBeforeClick,
+    band,
+    bandAfterBack,
+    darkInactive,
+  });
+  log(state.evidenceDir, `read-along words ${alignment.words.length}`);
+  log(state.evidenceDir, `read-along sync ${titleCurrent} / ${headingCurrent} / ${bodyCurrent}`);
+}
+
 async function queueChecks(page, state) {
   await page.goto(`${state.publicUrl}/queue`);
   await page.waitForURL((url) => url.pathname === "/");
@@ -221,7 +399,7 @@ async function withPage(state, fn) {
 }
 
 async function main() {
-  assert(knownSteps.has(step), "usage: node .cursor/skills/verify-pirate-radio/drive.mjs all|health|auth|article|queue");
+  assert(knownSteps.has(step), "usage: node .cursor/skills/verify-pirate-radio/drive.mjs all|health|auth|article|read-along|queue");
   const state = loadState();
   assertSeedMatchesMap();
   mkdirSync(state.evidenceDir, { recursive: true });
@@ -236,6 +414,7 @@ async function main() {
     await signIn(page, state, false);
     if (step === "all" || step === "auth") await authChecks(page, state);
     if (step === "all" || step === "article") await articleChecks(page, state);
+    if (step === "all" || step === "read-along") await readAlongChecks(page, state);
     if (step === "all" || step === "queue") await queueChecks(page, state);
   });
 }

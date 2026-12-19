@@ -8,6 +8,7 @@ The article page plays one seeded item and shows the story text the seed wrote. 
 - `article-body` shows the title, byline, and opening sentence.
 - `article-player` loads the shared player and a non-zero duration.
 - `article-progress` returns the seeded completion for that slug and `404` for the custom-text slug.
+- `article-read-along` is the highlighting journey in [read-along.md](./read-along.md). This article step does not press play.
 
 ## How to get to it (user POV)
 
