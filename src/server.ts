@@ -523,7 +523,7 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       return;
     }
     if (request.method === "GET" && url.pathname === "/") {
-      html(response, renderReaderHtml(principal.user, options.config.identitySettingsUrl));
+      html(response, renderReaderHtml(principal.user, options.config.identitySettingsUrl, principal.isAdmin));
       return;
     }
     if (request.method === "GET" && (url.pathname === "/queue" || url.pathname === "/backlog")) {
@@ -532,7 +532,7 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       return;
     }
     if (request.method === "GET" && url.pathname === "/admin") {
-      html(response, renderAdminHtml(principal.user, options.config.identitySettingsUrl));
+      html(response, renderAdminHtml(principal.user, options.config.identitySettingsUrl, principal.isAdmin));
       return;
     }
     if (request.method === "POST" && url.pathname === "/admin/propose-adapter") {

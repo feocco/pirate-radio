@@ -33,6 +33,6 @@ Preconditions:
 
 - The cookie is `Secure` and host-only. Opening `http://127.0.0.1:<port>` drops it and `/auth/callback` fails with `invalid_oidc_callback`.
 - The issuer certificate is self-signed. The drive sets `ignoreHTTPSErrors`. A browser that rejects the certificate never finishes sign-in.
-- `demo.reader` is an admin on this issuer, so the `Admin` link is visible. Do not choose `Propose adapter PR`.
+- `demo.reader` is an admin on this issuer, so `Admin` is in the account menu. Open `Account menu for demo.reader` to see it. Do not choose `Propose adapter PR`.
 - `Log out` revokes the session. A later drive in the same browser then sees the sign-in page again. `drive.mjs` does not log out.
 - The three titles are the fixture copy in `scripts/dev/seed-assets/articles.json`. If that file changes, update this map in the same change. The drive fails when the slugs differ.

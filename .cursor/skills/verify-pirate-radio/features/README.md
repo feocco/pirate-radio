@@ -15,7 +15,7 @@ This directory is the maintained source for verifying Pirate Radio. Read this in
 ## Driving conventions
 
 - Start every seeded recipe from the baseline state.
-- Prefer the role and accessible name in the feature file over a CSS-only guess. The ids below are the ones the pages already expose: `#add-open`, `#add-url`, `#add-clipboard`, `#library`, `#library-search`, `#library-filter-open`, `#story-body`, `#article-player`, `#account-menu`, `#back-to-audio`.
+- Prefer the role and accessible name in the feature file over a CSS-only guess. The ids below are the ones the pages already expose: `#add-open`, `#add-url`, `#add-clipboard`, `#library`, `#library-search`, `#library-filter-open`, `#story-body`, `#article-player`, `#account-menu`, `#account-trigger`, `#resume-following`.
 - Treat commands as literal.
 - Browser drives go through `npm run verify:drive -- <step>`. With a recorded stack it only drives. With none, it launches, drives, and cleans up.
 - HTTP checks use `curl` against the state file's `publicUrl`.
