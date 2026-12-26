@@ -149,6 +149,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("listen dock scroll at 4
       await touchScroll(page, bar!.x + bar!.width * 0.9, bar!.y + bar!.height / 2, 0, -180);
       await page.waitForTimeout(600);
       const after = await dockState(page);
+      expect(after.scrollY).toBeGreaterThan(before.scrollY);
       expect(after.currentTime).toBeCloseTo(before.currentTime, 1);
       expect(after.now).toBe(before.now);
       expect(after.label).toBe(before.label);

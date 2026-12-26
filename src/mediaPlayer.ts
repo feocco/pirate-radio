@@ -266,6 +266,64 @@ export function renderMediaPlayerClient(userId?: string): string {
       function noteSeek() {
         if (state === "idle" && player.seekable) userAdjusted = true;
       }
+      // Shikwasa starts a seek on touchstart and maps the finger's x position.
+      // The listen dock is translucent, so article words sit under the bar and
+      // a vertical pan that begins on those words seeks. Keep tap and
+      // horizontal drag. Let a vertical pan scroll the page.
+      function guardVerticalScrubberScroll() {
+        const bar = player.ui.barWrap;
+        if (!bar) return;
+        bar.style.touchAction = "pan-y";
+        let gesture = null;
+        const touchPoint = (event) => {
+          const touch = (event.changedTouches && event.changedTouches[0]) || (event.touches && event.touches[0]);
+          return touch ? { x: touch.clientX, y: touch.clientY } : null;
+        };
+        const seekToTouch = (point) => {
+          if (!player.seekable || !point) return;
+          const percent = player.ui.getPercentByPos({ clientX: point.x });
+          player.seek(percent * player.duration);
+        };
+        bar.addEventListener("touchstart", (event) => {
+          const start = touchPoint(event);
+          if (!start) return;
+          gesture = { x: start.x, y: start.y, mode: "pending" };
+          event.stopImmediatePropagation();
+        }, { capture: true, passive: true });
+        bar.addEventListener("touchmove", (event) => {
+          if (!gesture) return;
+          const next = touchPoint(event);
+          if (!next) return;
+          const dx = next.x - gesture.x;
+          const dy = next.y - gesture.y;
+          if (gesture.mode === "pending" && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+            gesture.mode = Math.abs(dx) > Math.abs(dy) ? "seek" : "scroll";
+          }
+          if (gesture.mode === "seek") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            player._dragging = true;
+            player.ui.setProgress(null, player.ui.getPercentByPos({ clientX: next.x }), player.duration);
+          }
+        }, { capture: true, passive: false });
+        const endGesture = (event) => {
+          if (!gesture) return;
+          const mode = gesture.mode;
+          const end = touchPoint(event);
+          gesture = null;
+          event.stopImmediatePropagation();
+          player._dragging = false;
+          if (mode === "scroll") return;
+          noteSeek();
+          seekToTouch(end);
+        };
+        bar.addEventListener("touchend", endGesture, { capture: true });
+        bar.addEventListener("touchcancel", () => {
+          gesture = null;
+          player._dragging = false;
+        }, { capture: true });
+      }
+      guardVerticalScrubberScroll();
       listen(player.ui.barWrap, "pointerdown", noteSeek);
       listen(player.ui.fwdBtn, "click", noteSeek);
       listen(player.ui.bwdBtn, "click", noteSeek);

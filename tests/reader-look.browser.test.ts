@@ -247,6 +247,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
     try {
       await page.goto(`${baseUrl}/`);
       await page.locator("#listen-dock").waitFor();
+      await page.waitForFunction(() => (document.querySelector("#article-player .shk-time_now")?.textContent ?? "00:00") !== "00:00");
       const times = await page.evaluate(() => ({
         dock: document.getElementById("listen-dock-status")?.textContent ?? "",
         paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
@@ -256,7 +257,16 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
       expect(times.paused).toBe(true);
       expect(times.card).toBe(false);
       expect(times.dockTitle).toBe(REGULATORS.title);
-      expect(times.dock).toBe("Resume · 3 min left");
+      const clock = await page.evaluate(() => ({
+        now: document.querySelector("#article-player .shk-time_now")?.textContent ?? "",
+        duration: document.querySelector("#article-player .shk-time_duration")?.textContent ?? "",
+      }));
+      const parts = (text: string) => text.split(":").map(Number);
+      const seconds = (text: string) => {
+        const values = parts(text);
+        return values.length === 3 ? values[0]! * 3600 + values[1]! * 60 + values[2]! : values[0]! * 60 + values[1]!;
+      };
+      expect(times.dock).toBe(`Resume · ${Math.max(1, Math.round((seconds(clock.duration) - seconds(clock.now)) / 60))} min left`);
     } finally {
       await page.close();
     }
@@ -288,6 +298,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
     try {
       await page.goto(`${baseUrl}/`);
       await page.locator("#listen-dock").waitFor();
+      await page.waitForFunction(() => (document.querySelector("#article-player .shk-time_now")?.textContent ?? "00:00") !== "00:00");
       const library = await page.evaluate(() => ({
         dock: document.getElementById("listen-dock-status")?.textContent ?? "",
         paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
@@ -300,6 +311,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
       await page.locator(`.item h2 a[href="/article/${REGULATORS.slug}"]`).click();
       await page.waitForURL(`${baseUrl}/article/${REGULATORS.slug}`);
       await page.locator("#listen-dock").waitFor();
+      await page.waitForFunction(() => (document.querySelector("#article-player .shk-time_now")?.textContent ?? "00:00") !== "00:00");
       const article = await page.evaluate(() => ({
         dock: document.getElementById("listen-dock-status")?.textContent ?? "",
         paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,

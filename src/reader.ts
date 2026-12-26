@@ -1036,16 +1036,25 @@ function listenDockClientSource(): string {
       const minutes = minutesLeftFromSavedProgress(items[track.slug], track.durationSeconds);
       return minutes === undefined ? "" : minutes + " min left";
     }
+    function clockSeconds(text) {
+      const parts = String(text || "").trim().split(":");
+      if (!parts.length || parts.some((part) => !/^\\d+$/.test(part))) return undefined;
+      const values = parts.map(Number);
+      if (values.length === 3) return values[0] * 3600 + values[1] * 60 + values[2];
+      if (values.length === 2) return values[0] * 60 + values[1];
+      return undefined;
+    }
     function dockMinutesLeft(audio, track) {
-      const heardPlayback = Boolean(window.__pirateRadioDock?.played);
-      const restored = Boolean(audio && audio.currentTime > 0);
-      if (!heardPlayback || !restored) {
+      const shown = clockSeconds(document.querySelector("#article-player .shk-time_now")?.textContent);
+      const shownDuration = clockSeconds(document.querySelector("#article-player .shk-time_duration")?.textContent);
+      if ((shown === undefined || shown === 0) && !window.__pirateRadioDock?.played) {
         const saved = dockSavedMinutesLeft(track);
         if (saved) return saved;
       }
-      const duration = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : track.durationSeconds;
+      const duration = shownDuration || (Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : track.durationSeconds);
       if (!duration) return "";
-      const left = Math.max(0, duration - (audio?.currentTime || 0));
+      const position = shown ?? (audio?.currentTime || 0);
+      const left = Math.max(0, duration - position);
       return Math.max(1, Math.round(left / 60)) + " min left";
     }
     function paintDockStatus(track, audio) {
@@ -1078,6 +1087,15 @@ function listenDockClientSource(): string {
         mounted.audio.addEventListener("timeupdate", () => paintDockStatus(track, mounted.audio));
         mounted.audio.addEventListener("seeked", () => paintDockStatus(track, mounted.audio));
         mounted.audio.addEventListener("loadedmetadata", () => paintDockStatus(track, mounted.audio));
+        const clock = host.querySelector(".shk-time");
+        if (clock) {
+          const observer = new MutationObserver(() => paintDockStatus(track, mounted.audio));
+          observer.observe(clock, { childList: true, characterData: true, subtree: true });
+          mounted.destroy = ((destroy) => () => {
+            observer.disconnect();
+            destroy();
+          })(mounted.destroy);
+        }
       }
       const state = window.__pirateRadioDock;
       dock.hidden = false;
