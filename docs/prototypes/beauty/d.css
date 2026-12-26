@@ -1,0 +1,95 @@
+
+@font-face { font-family: "Newsreader"; src: url("/__eb/newsreader.ttf") format("truetype"); font-weight: 200 800; font-style: normal; }
+@font-face { font-family: "Newsreader"; src: url("/__eb/newsreader-italic.ttf") format("truetype"); font-weight: 200 800; font-style: italic; }
+@font-face { font-family: "Inter"; src: url("/__eb/inter.ttf") format("truetype"); font-weight: 100 900; font-style: normal; }
+#ft-touch { position: fixed; z-index: 999; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255,106,53,.3); border: 2px solid rgba(255,106,53,.85); pointer-events: none; transition: left .45s ease, top .45s ease, transform .12s ease; opacity: 0; }
+#ft-touch.down { transform: scale(.7); }
+.eb-dot { opacity: .55; padding: 0 .15em; }
+
+/* ===== Option D: Night listen ===== */
+html[data-eb="d"] {
+  color-scheme: dark;
+  --paper: #12110d;
+  --paper-raised: #1b1914;
+  --paper-sunken: #26231b;
+  --ink: #f1ede2;
+  --ink-muted: #aaa392;
+  --ink-faint: #7d776a;
+  --rule: #3a362b;
+  --rule-soft: #2e2b22;
+  --accent: #ff6a35;
+  --on-accent: #1a0c05;
+  --danger: #e26060;
+}
+html[data-eb="d"] body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; background: radial-gradient(120% 60% at 50% -10%, #221c14 0%, var(--paper) 60%) fixed; }
+html[data-eb="d"] .masthead { border-bottom: 1px solid var(--rule-soft); background: transparent; }
+html[data-eb="d"] .topbar { background: transparent; }
+html[data-eb="d"] .mark { background: var(--accent); box-shadow: 0 0 18px rgba(255,106,53,.35); }
+html[data-eb="d"] .wordmark { font-family: "Newsreader", Georgia, serif; font-weight: 500; font-size: 22px; }
+html[data-eb="d"] .account-menu summary { background: var(--paper-raised); }
+html[data-eb="d"] .select { background: var(--paper-raised); border-color: var(--rule-soft); border-radius: 10px; }
+
+/* library */
+html[data-eb="d"] .item { border-color: var(--rule-soft); background: var(--paper-raised); border-radius: 16px; }
+html[data-eb="d"] .item h2 { font-family: "Newsreader", Georgia, serif; font-weight: 500; letter-spacing: -.005em; }
+html[data-eb="d"] .unread-mark { border-radius: 50%; width: 7px; height: 7px; box-shadow: 0 0 10px rgba(255,106,53,.8); }
+html[data-eb="d"] .meta { font-weight: 500; }
+html[data-eb="d"] .meta .eb-src { color: var(--accent); font-weight: 600; }
+html[data-eb="d"] .readlink { border-radius: 999px; }
+html[data-eb="d"] .readlink.secondary { border-color: var(--rule-soft); }
+html[data-eb="d"] .eb-status { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+html[data-eb="d"] .eb-track { width: 140px; height: 4px; border-radius: 2px; background: var(--paper-sunken); overflow: hidden; }
+html[data-eb="d"] .eb-track i { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 8px rgba(255,106,53,.7); }
+html[data-eb="d"] .eb-new { color: var(--accent); }
+html[data-eb="d"] .eb-done { display: inline-flex; gap: 5px; align-items: center; color: var(--ink-faint); }
+html[data-eb="d"] .eb-done svg { width: 14px; height: 14px; }
+html[data-eb="d"] .media-player .shk { border-color: var(--rule-soft); border-radius: 12px; }
+html[data-eb="d"] .media-player.compact .shk { border: 0; }
+html[data-eb="d"] .add-fab { border-radius: 50%; font-size: 0; box-shadow: 0 0 26px rgba(255,106,53,.45); }
+html[data-eb="d"] .add-fab::before { content: "+"; font-size: 30px; font-weight: 400; }
+html[data-eb="d"] .add-panel { border-radius: 20px 20px 0 0; }
+
+/* article */
+html[data-eb="d"] .article-hero { padding: 40px 0 16px; }
+html[data-eb="d"] .article-hero .kicker { color: var(--accent); letter-spacing: .18em; }
+html[data-eb="d"] .article-hero h1 { font-family: "Newsreader", Georgia, serif; font-weight: 500; letter-spacing: -.015em; }
+html[data-eb="d"] .article-hero .deck { font-family: "Newsreader", Georgia, serif; font-style: italic; font-weight: 400; }
+html[data-eb="d"] .eb-byline { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 14px; font-size: 13.5px; color: var(--ink-muted); font-weight: 500; }
+html[data-eb="d"] .article-meta { display: none; }
+html[data-eb="d"] .hero-image { border: 0; border-radius: 16px; box-shadow: 0 20px 60px -20px rgba(0,0,0,.8); }
+html[data-eb="d"] .player-panel { background: color-mix(in srgb, var(--paper) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--rule-soft); }
+html[data-eb="d"] .player-panel .eb-orig-player { display: none; }
+html[data-eb="d"] .player-panel .readlink, html[data-eb="d"] .player-panel .danger-button { border-radius: 999px; }
+html[data-eb="d"] .player-panel .danger-form { display: none; }
+html[data-eb="d"] .eb-player-night { flex: 1 1 100%; display: grid; gap: 4px; padding: 12px 14px 10px; border-radius: 18px; background: var(--paper-raised); border: 1px solid var(--rule-soft); box-shadow: 0 0 0 1px rgba(255,106,53,.06), 0 12px 40px -18px rgba(255,106,53,.35); }
+html[data-eb="d"] .eb-player-night .eb-dock-meta { display: none; }
+html[data-eb="d"] .eb-seek { display: grid; grid-template-columns: 38px 1fr 42px; align-items: center; gap: 10px; }
+html[data-eb="d"] .eb-t { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-weight: 500; }
+html[data-eb="d"] .eb-dur { text-align: right; }
+html[data-eb="d"] .eb-bar { position: relative; height: 22px; display: block; cursor: pointer; }
+html[data-eb="d"] .eb-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 3px; background: var(--paper-sunken); border-radius: 2px; }
+html[data-eb="d"] .eb-bar i { position: absolute; left: 0; top: 10px; height: 3px; background: var(--accent); border-radius: 2px; box-shadow: 0 0 10px rgba(255,106,53,.8); }
+html[data-eb="d"] .eb-bar b { position: absolute; top: 5px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff3ea; box-shadow: 0 0 12px rgba(255,106,53,.9); }
+html[data-eb="d"] .eb-ctrls { display: grid; grid-template-columns: 44px 1fr auto auto auto 1fr 44px; align-items: center; justify-items: center; }
+html[data-eb="d"] .eb-ctrls button { border: 0; background: transparent; color: var(--ink); padding: 0; cursor: pointer; display: grid; place-items: center; }
+html[data-eb="d"] .eb-speed { grid-column: 1; justify-self: start; font: 600 14px "Inter", sans-serif; color: var(--ink-muted) !important; }
+html[data-eb="d"] .eb-skip { width: 44px; height: 44px; }
+html[data-eb="d"] .eb-skip svg { width: 30px; height: 30px; }
+html[data-eb="d"] .eb-ctrls .eb-skip:nth-of-type(2) { grid-column: 3; }
+html[data-eb="d"] .eb-play { grid-column: 4; width: 58px; height: 58px; border-radius: 50% !important; background: var(--accent) !important; color: var(--on-accent) !important; margin: 0 10px; box-shadow: 0 0 24px rgba(255,106,53,.45); }
+html[data-eb="d"] .eb-play svg { width: 26px; height: 26px; }
+html[data-eb="d"] .eb-ctrls .eb-skip:nth-of-type(4) { grid-column: 5; }
+html[data-eb="d"] .eb-more { grid-column: 7; justify-self: end; width: 40px; height: 40px; color: var(--ink-muted) !important; }
+html[data-eb="d"] .eb-more svg { width: 22px; height: 22px; }
+
+html[data-eb="d"] .body { font-family: "Newsreader", Georgia, serif; }
+html[data-eb="d"] .body p, html[data-eb="d"] .body blockquote, html[data-eb="d"] .body li { font-size: 20px; line-height: 1.66; color: #d9d3c4; }
+html[data-eb="d"] .body h2 { font-family: "Newsreader", Georgia, serif; font-weight: 500; color: var(--ink); }
+html[data-eb="d"] .article-shell.read-along .word { opacity: 1; transition: color .25s ease, text-shadow .25s ease; }
+html[data-eb="d"] .article-shell.read-along .body .word { color: #6f6a5e; }
+html[data-eb="d"] .article-shell.read-along .body .word.eb-said { color: #9a9384; }
+html[data-eb="d"] .article-shell.read-along .word.spoken { color: #f6f1e6; }
+html[data-eb="d"] .article-shell.read-along .word.current { color: #fff8ee; text-shadow: 0 0 14px rgba(255,140,80,.95), 0 0 2px rgba(255,180,120,.9); box-shadow: none; }
+html[data-eb="d"] .article-shell.read-along .article-hero .word { color: var(--ink); }
+
+html[data-eb="d"] .eb-status { justify-content: flex-start; }
