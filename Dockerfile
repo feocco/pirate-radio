@@ -12,6 +12,8 @@ COPY scripts/dev/*.sh ./scripts/dev/
 COPY scripts/dev/seed.mjs scripts/dev/harvest.mjs scripts/dev/harvest.d.mts scripts/dev/local-oidc.mjs ./scripts/dev/
 COPY scripts/dev/seed-assets/audio ./scripts/dev/seed-assets/audio
 COPY scripts/dev/seed-assets/images ./scripts/dev/seed-assets/images
+COPY scripts/dev/seed-assets/articles.json ./scripts/dev/seed-assets/articles.json
+COPY scripts/dev/seed-assets/alignment ./scripts/dev/seed-assets/alignment
 COPY scripts/parsers ./scripts/parsers
 COPY scripts/ci ./scripts/ci
 RUN npm test && npm run build

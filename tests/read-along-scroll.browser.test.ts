@@ -35,8 +35,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("read-along follow scrol
   const store = new MemoryStore();
   let browser: Browser;
   let baseUrl: string;
-  let libraryDir: string;
-  let server: ReturnType<typeof createServer>;
+  let libraryDir: string | undefined;
+  let server: ReturnType<typeof createServer> | undefined;
 
   beforeAll(async () => {
     libraryDir = await mkdtemp(join(tmpdir(), "pirate-radio-readalong-"));
@@ -81,16 +81,18 @@ describe.skipIf(!existsSync(chromium.executablePath()))("read-along follow scrol
       enableAlignment: true,
     } as PirateRadioConfig;
     const handler = createPirateRadioRequestHandler({ config, store, authenticator: new FakeAuthenticator() });
-    server = createServer((request, response) => void handler(request, response));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    baseUrl = config.publicBaseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const listening = createServer((request, response) => void handler(request, response));
+    server = listening;
+    await new Promise<void>((resolve) => listening.listen(0, "127.0.0.1", resolve));
+    baseUrl = config.publicBaseUrl = `http://127.0.0.1:${(listening.address() as AddressInfo).port}`;
     browser = await chromium.launch();
   });
 
   afterAll(async () => {
     await browser?.close();
-    await new Promise((resolve) => server?.close(resolve));
-    await rm(libraryDir, { recursive: true, force: true });
+    const listening = server;
+    if (listening) await new Promise((resolve) => listening.close(resolve));
+    if (libraryDir) await rm(libraryDir, { recursive: true, force: true });
   });
 
   async function openArticle(viewport: { width: number; height: number }) {
@@ -161,6 +163,44 @@ describe.skipIf(!existsSync(chromium.executablePath()))("read-along follow scrol
       await page.waitForFunction(() => document.querySelector("#story-body .word.current"), null, { timeout: 15000 });
       await page.keyboard.press("PageDown");
       await page.locator("#resume-following").waitFor({ state: "visible", timeout: 5000 });
+    } finally {
+      await page.close();
+    }
+  }, 20_000);
+
+  test("pauses following when the page scrolls without a wheel or touch event", async () => {
+    const page = await openArticle({ width: 1280, height: 720 });
+    try {
+      await page.locator("#article-player .shk-btn_toggle").click();
+      await page.waitForFunction(() => document.querySelector("#story-body .word.current"), null, { timeout: 15000 });
+      await page.waitForTimeout(1100);
+      const moved = await page.evaluate(() => {
+        const before = window.scrollY;
+        window.scrollBy(0, before > 40 ? -480 : 480);
+        return window.scrollY !== before;
+      });
+      expect(moved).toBe(true);
+      await page.locator("#resume-following").waitFor({ state: "visible", timeout: 5000 });
+      const pausedY = await page.evaluate(() => window.scrollY);
+      await page.waitForTimeout(900);
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - pausedY)).toBeLessThan(8);
+    } finally {
+      await page.close();
+    }
+  }, 20_000);
+
+  test("does not pause following when Space activates a focused button", async () => {
+    const page = await openArticle({ width: 1280, height: 720 });
+    try {
+      await page.locator("#article-player .shk-btn_toggle").click();
+      await page.waitForFunction(() => document.querySelector("#story-body .word.current"), null, { timeout: 15000 });
+      await page.locator("#account-trigger").evaluate((node) => node.focus({ preventScroll: true }));
+      await page.keyboard.press(" ");
+      expect(await page.locator("#account-trigger").getAttribute("aria-expanded")).toBe("true");
+      await page.waitForTimeout(400);
+      expect(await page.locator("#resume-following").isHidden()).toBe(true);
+      expect(await page.locator("#article-player .shk").getAttribute("data-play")).toBe("playing");
+      expect(await page.locator("#story-body .word.current").count()).toBeGreaterThan(0);
     } finally {
       await page.close();
     }

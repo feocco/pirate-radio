@@ -1092,6 +1092,11 @@ function renderAlignmentScript(alignmentUrl: string): string {
       if (resumeFollowing) resumeFollowing.hidden = false;
     }
 
+    function activatesFocusedControl(target) {
+      if (!target || typeof target.closest !== "function") return false;
+      return Boolean(target.closest("button, a[href], input, select, textarea, summary, [role='button'], [role='menuitem'], [role='link'], [contenteditable=''], [contenteditable='true']"));
+    }
+
     fetch(${JSON.stringify(alignmentUrl)}, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : undefined)
       .then((alignment) => {
@@ -1108,7 +1113,11 @@ function renderAlignmentScript(alignmentUrl: string): string {
     audio.addEventListener("ended", stopTracking);
     window.addEventListener("wheel", pauseFollow, { passive: true });
     window.addEventListener("touchmove", pauseFollow, { passive: true });
+    window.addEventListener("scroll", () => {
+      if (!programmaticScroll) pauseFollow();
+    }, { passive: true });
     window.addEventListener("keydown", (event) => {
+      if (event.key === " " && activatesFocusedControl(event.target)) return;
       if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) pauseFollow();
     });
     window.addEventListener("scrollend", () => {
