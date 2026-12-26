@@ -8,7 +8,14 @@ import {
 } from "./cloudExtract.js";
 import { extractStoryFromHtml } from "./extractor.js";
 import type { Story } from "./types.js";
-import { extractXArticleFromUrl, parseXPostUrl } from "./xArticle.js";
+import {
+  IncompleteXImportError,
+  XPostLinksArticleError,
+  assertLinkedArticleComplete,
+  assertXStoryComplete,
+  extractXArticleFromUrl,
+  parseXPostUrl,
+} from "./xArticle.js";
 
 export interface ExtractStoryFromUrlOptions extends CloudExtractAnchors {
   apiKey?: string;
@@ -56,19 +63,43 @@ export async function extractStoryFromUrl(
   }
   const articleUrl = validation.url;
 
-  for (const extract of [claimXArticle, claimPublicSubstack, claimPirateWires]) {
+  const xClaim = await claimXArticle(articleUrl, options);
+  if (xClaim.status === "claimed-ok") return xClaim.story;
+
+  for (const extract of [claimPublicSubstack, claimPirateWires]) {
     const claim = await extract(articleUrl);
     if (claim.status === "claimed-ok") return claim.story;
   }
 
-  return finishCloudExtract(articleUrl, options);
+  const story = await finishCloudExtract(articleUrl, options);
+  if (xClaim.status === "claimed-failed") {
+    await assertXStoryComplete(articleUrl, story);
+  }
+  return story;
 }
 
-async function claimXArticle(url: string): Promise<ExtractClaim> {
+async function claimXArticle(
+  url: string,
+  options: ExtractStoryFromUrlOptions,
+): Promise<ExtractClaim> {
   if (!parseXPostUrl(new URL(url))) return { status: "not-mine" };
   try {
     return { status: "claimed-ok", story: await extractXArticleFromUrl(url) };
-  } catch {
+  } catch (error) {
+    if (error instanceof XPostLinksArticleError) {
+      const linked = await extractStoryFromUrl(error.link.linkedUrl, {
+        ...(options.apiKey ? { apiKey: options.apiKey } : {}),
+        ...(options.createAgent ? { createAgent: options.createAgent } : {}),
+        ...(options.libraryDir ? { libraryDir: options.libraryDir } : {}),
+        ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+      });
+      assertLinkedArticleComplete(error.link, linked);
+      return {
+        status: "claimed-ok",
+        story: { ...linked, sourceUrl: error.link.postUrl },
+      };
+    }
+    if (error instanceof IncompleteXImportError) throw error;
     return { status: "claimed-failed" };
   }
 }
