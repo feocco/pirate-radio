@@ -161,11 +161,12 @@ describe("reader page", () => {
     expectSharedPlayer(libraryHtml);
     expectSharedPlayer(articleHtml);
     expect(articleHtml).toContain('id="article-player"');
-    expect(articleHtml).toContain("const { audio } = mountMediaPlayer(");
+    expect(articleHtml).toContain('id="listen-dock"');
+    expect(articleHtml).toContain("syncListenDock(articleTrack, false)");
     expect(articleHtml).toContain('"title":"The Test Story"');
     expect(articleHtml).toContain('"sourceName":"Unknown Source"');
     expect(articleHtml).toContain('"audioUrl":"/audio/test-story.mp3"');
-    expect(articleHtml).toMatch(/mountMediaPlayer\(\s*document\.getElementById\("article-player"\),\s*\{[^\n]*\},\s*"article",\s*\)/);
+    expect(articleHtml).toContain('document.getElementById("story-body") ? "dock" : "library"');
     expect(libraryHtml).toContain('mediaPlayerTrack(cardItem), "library")');
     expect(libraryHtml).toContain('image.loading = "lazy"');
     expect(libraryHtml).toContain("image.width = cardWidth");
@@ -343,7 +344,8 @@ describe("reader page", () => {
     expect(html).toContain('download="test-story.mp3"');
     expect(html).toContain("Download MP3");
     expect(html).toContain("/alignment/test-story.json");
-    expect(html).toContain("const { audio } = mountMediaPlayer(");
+    expect(html).toContain("syncListenDock(articleTrack, false)");
+    expect(html).toContain("const audio = dockMount.audio;");
     expect(html).toContain("requestAnimationFrame");
     expect(html).toContain("matchTimedWordsToDom");
     expect(html).toContain("Resume following");
@@ -355,7 +357,7 @@ describe("reader page", () => {
     expect(html).toContain(">Section</span>");
     expect(html).toContain(">First</span>");
     expect(html).toContain(">paragraph.</span>");
-    expect(html).not.toContain("audio.addEventListener(\"timeupdate\"");
+    expect(html).toContain("requestAnimationFrame(tick)");
 
     const adminHtml = renderArticleHtml(story, item, { user: adminUser, isAdmin: true });
     const memberHtml = renderArticleHtml(story, item, { user: memberUser, isAdmin: false });

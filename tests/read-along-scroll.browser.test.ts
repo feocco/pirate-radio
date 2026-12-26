@@ -20,7 +20,9 @@ async function currentWordBand(page: Page) {
     const current = document.querySelector(".word.current");
     if (!current) return undefined;
     const box = current.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
+    const dock = document.getElementById("listen-dock");
+    const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+    const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
     const center = (box.top + box.bottom) / 2;
     return {
       word: current.textContent ?? "",
@@ -145,7 +147,9 @@ describe.skipIf(!existsSync(chromium.executablePath()))("read-along follow scrol
         const current = document.querySelector(".word.current");
         if (!current) return false;
         const box = current.getBoundingClientRect();
-        const height = window.visualViewport?.height ?? window.innerHeight;
+        const dock = document.getElementById("listen-dock");
+        const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+        const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
         const center = (box.top + box.bottom) / 2;
         return center >= height * 0.3 && center <= height * 0.7;
       }, null, { timeout: 5000 });

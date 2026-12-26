@@ -25,13 +25,14 @@ Follow this order. A later step does not count as proof of an earlier step you s
 | 4. Sign in and library | `npm run verify:drive -- auth` | `<evidenceDir>/library.png` shows the three seeded titles and `<evidenceDir>/auth-me.json` has `demo.reader`. |
 | 5. Article | `npm run verify:drive -- article` | `<evidenceDir>/article.png` shows the generalist title, the opening sentence, and a player duration that is not `00:00`. |
 | 6. Read-along | `npm test -- tests/alignment-match.test.ts tests/reader.test.ts tests/alignment.test.ts tests/tts.test.ts` then `npm run verify:drive -- read-along` | The match tests pass. `<evidenceDir>/read-along.json` records idle opacity `1`, playing spotlight, title/heading/body sync, selection, and `Resume following`. `<evidenceDir>/read-along-light.png` and `read-along-dark.png` show the playing article. |
-| 7. Alignment backfill | `npm test -- tests/refresh-alignment.test.ts tests/backfill-alignment.test.ts` then the dry-run in [features/alignment-backfill.md](features/alignment-backfill.md) | Refresh and backfill tests pass. Dry-run of a copied library with one missing alignment file reports `processed` 1 and writes nothing. Dry-run of the scratch library reports `processed` 0 and `skipped` 3. |
-| 8. Add sheet | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the add sheet with an empty field. `GET /queue` has landed on `/`. `<evidenceDir>/queue.json` still lists `Inside Micron's Attempts` with `converted` false. |
-| 9. Queue conversion | `npm run qa` | Playwright reports the Harbor Lights fixture title, body, and player. Screenshot is `output/qa/test-results/**/reader-article.png`. |
-| 10. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all six gates on the committed fixture. |
-| 11. Cleanup | `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` | Those two pids are gone, the database named in the state file is dropped, the scratch directory is gone, and the evidence directory is still there. |
+| 7. Reader look | `npm test -- tests/theme-contrast.test.ts tests/reader-look.browser.test.ts` then `npm run verify:drive -- look` | Contrast test passes. `<evidenceDir>/look.json` records Continue listening, dock persistence, clearance, theme, and fonts. The eight `look-*.png` files show library and article at 412px and 1280px in light and dark. |
+| 8. Alignment backfill | `npm test -- tests/refresh-alignment.test.ts tests/backfill-alignment.test.ts` then the dry-run in [features/alignment-backfill.md](features/alignment-backfill.md) | Refresh and backfill tests pass. Dry-run of a copied library with one missing alignment file reports `processed` 1 and writes nothing. Dry-run of the scratch library reports `processed` 0 and `skipped` 3. |
+| 9. Add sheet | `npm run verify:drive -- queue` | `<evidenceDir>/queue.png` shows the add sheet with an empty field. `GET /queue` has landed on `/`. `<evidenceDir>/queue.json` still lists `Inside Micron's Attempts` with `converted` false. |
+| 10. Queue conversion | `npm run qa` | Playwright reports the Harbor Lights fixture title, body, and player. Screenshot is `output/qa/test-results/**/reader-article.png`. |
+| 11. Parser criteria | `npm test -- tests/first-things-criteria.test.ts` | The test passes all six gates on the committed fixture. |
+| 12. Cleanup | `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` | Those two pids are gone, the database named in the state file is dropped, the scratch directory is gone, and the evidence directory is still there. |
 
-`npm run verify:drive -- all` runs steps 3 through 6 and step 8 in one browser session. Run steps 7, 9, 10, and 11 yourself. Steps 7, 9, and 10 do not use the scratch service. The unit half of step 6 also does not use the scratch service.
+`npm run verify:drive -- all` runs steps 3 through 7 and step 9 in one browser session. Run steps 8, 10, 11, and 12 yourself. Steps 8, 10, and 11 do not use the scratch service. The unit half of steps 6 and 7 also does not use the scratch service.
 
 Read [features/README.md](features/README.md) before driving. Each feature file is the recipe. Do not mark a feature verified because a different entry point happened to work.
 
@@ -68,7 +69,7 @@ Doctor is read-only. It fails unless the state file exists, `databaseName` match
 
 ## Drive
 
-Drive the seeded stack with `npm run verify:drive -- <step>`. The step is health, auth, article, read-along, queue, or all. The script resolves the repo root, so the working directory can be this skill directory or the repo root. When launch has recorded a stack, the command only drives it. When no stack is recorded, the command launches one, drives the step, and cleans that stack up. The selectors come from `src/reader.ts` and `tests/qa/reader.spec.ts`.
+Drive the seeded stack with `npm run verify:drive -- <step>`. The step is health, auth, article, read-along, look, queue, or all. The script resolves the repo root, so the working directory can be this skill directory or the repo root. When launch has recorded a stack, the command only drives it. When no stack is recorded, the command launches one, drives the step, and cleans that stack up. The selectors come from `src/reader.ts` and `tests/qa/reader.spec.ts`.
 
 Sign in by opening `/` and choosing `Sign in`, or by opening `/auth/login?returnTo=/`. The dev issuer redirects back. The session cookie is `pirate_radio_session`. It is `Secure`, `HttpOnly`, and host-only. Use the `localhost` origin in the state file. Do not switch to `127.0.0.1`.
 
@@ -95,8 +96,9 @@ Write proof under the `evidenceDir` in the state file. `drive.mjs` writes:
 - `auth-me.json`, `library.json`, `progress.json`
 - `article.png` and `queue.png`
 - `read-along.json`, `read-along-light.png`, and `read-along-dark.png`
+- `look.json` and the eight `look-*.png` files named in [features/reader-look.md](features/reader-look.md)
 - `queue.json` and `submissions.json` from the signed-in library, after `GET /queue` redirects home
-- `drive.log` records each check and ends with `ok <step>`, where `<step>` is `health`, `auth`, `article`, `read-along`, `queue`, or `all`. It has no cookie values.
+- `drive.log` records each check and ends with `ok <step>`, where `<step>` is `health`, `auth`, `article`, `read-along`, `look`, `queue`, or `all`. It has no cookie values.
 
 `npm run qa` writes `output/qa/test-results/**/reader-article.png`. `PIRATE_RADIO_QA_EVIDENCE=1 npm run qa` also writes a trace and a video. `tests/qa/redact-traces.ts` redacts cookies and OIDC codes. Still do not commit those files.
 
@@ -123,8 +125,9 @@ Run cleanup after a failed launch too. The launch command does that itself when 
 - `bash .cursor/skills/verify-pirate-radio/verify.sh launch` starts the scratch stack and writes the state file.
 - `bash .cursor/skills/verify-pirate-radio/verify.sh doctor` checks that stack without changing it.
 - `bash .cursor/skills/verify-pirate-radio/verify.sh cleanup` stops the recorded pids and removes scratch state.
-- `npm run verify:drive -- all` drives health, sign-in, the library, one article, read-along highlighting, and the add sheet.
-- `npm run verify:drive -- health` drives one step. The same script accepts `auth`, `article`, `read-along`, or `queue`.
+- `npm run verify:drive -- all` drives health, sign-in, the library, one article, read-along highlighting, Reader look, and the add sheet.
+- `npm test -- tests/theme-contrast.test.ts tests/reader-look.browser.test.ts` is the Reader look contrast and browser proof.
+- `npm run verify:drive -- health` drives one step. The same script accepts `auth`, `article`, `read-along`, `look`, or `queue`.
 - `npm test -- tests/alignment-match.test.ts tests/reader.test.ts tests/alignment.test.ts tests/tts.test.ts` is the read-along match and timestamp proof.
 - `npm test -- tests/refresh-alignment.test.ts tests/backfill-alignment.test.ts` is the refresh and alignment backfill proof.
 - `npm run backfill:alignment -- --dry-run --library-dir <libraryDir>` reports which scratch articles still need alignment.

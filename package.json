@@ -8,7 +8,7 @@
     "pirate-radio": "./dist/src/cli.js"
   },
   "scripts": {
-    "build": "tsc && mkdir -p dist/src/pwa && cp src/pwa/*.png dist/src/pwa/",
+    "build": "tsc && mkdir -p dist/src/pwa dist/src/fonts && cp src/pwa/*.png dist/src/pwa/ && cp src/fonts/*.woff2 dist/src/fonts/",
     "prebuild": "tsx scripts/parsers/generate-registry.ts",
     "cli": "tsx src/cli.ts",
     "backfill:alignment": "tsx src/cli.ts backfill-alignment",

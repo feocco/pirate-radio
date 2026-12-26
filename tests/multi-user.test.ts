@@ -134,9 +134,17 @@ describe("multi-user authorization and progress", () => {
     expect(stylesheet.headers.get("content-type")).toContain("text/css");
     expect(await stylesheet.text()).toContain(".shk-player");
 
+    runtime.authenticator.principal = { user: memberUser, isAdmin: false };
+    const font = await fetch(`${runtime.baseUrl}/fonts/InterVariable.woff2`);
+    expect(font.status).toBe(200);
+    expect(font.headers.get("content-type")).toContain("font/woff2");
+
+    expect((await fetch(`${runtime.baseUrl}/fonts/missing.woff2`)).status).toBe(404);
+
     runtime.authenticator.principal = undefined;
     expect((await fetch(`${runtime.baseUrl}/vendor/shikwasa/shikwasa.iife.js`)).status).toBe(401);
     expect((await fetch(`${runtime.baseUrl}/vendor/shikwasa/style.css`)).status).toBe(401);
+    expect((await fetch(`${runtime.baseUrl}/fonts/InterVariable.woff2`)).status).toBe(401);
 
     runtime.authenticator.principal = { user: memberUser, isAdmin: false };
     expect((await fetch(`${runtime.baseUrl}/vendor/shikwasa/missing.js`)).status).toBe(404);
