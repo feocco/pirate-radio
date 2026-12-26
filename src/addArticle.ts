@@ -117,8 +117,9 @@ const addArticleCss = `
   .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--rule-soft); }
   .add-row-title { font-weight: 800; }
   .add-activity { margin-top: var(--space-3); }
-  .add-fab { position: fixed; z-index: 30; right: var(--space-3); bottom: max(var(--space-3), env(safe-area-inset-bottom)); min-width: 56px; min-height: 56px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .add-fab { position: fixed; z-index: 45; right: var(--space-3); bottom: calc(var(--dock-space, 16px) + 12px); min-width: 56px; min-height: 56px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .add-fab:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .add-fab[hidden], .add-dialog[hidden], .add-fab-spacer[hidden] { display: none; }
   .add-fab-spacer { height: 80px; }
   @media (max-width: 760px) {
     .add-panel { width: 100%; max-height: 92vh; box-shadow: none; }
@@ -149,7 +150,7 @@ function renderSheet(): string {
         <div id="add-recent" class="add-recent" hidden></div>
       </form>
     </dialog>
-    <div class="add-fab-spacer"></div>`;
+    <div id="add-fab-spacer" class="add-fab-spacer"></div>`;
 }
 
 function renderAddArticleScript(): string {

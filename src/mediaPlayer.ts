@@ -149,15 +149,22 @@ export function renderMediaPlayerClient(userId?: string): string {
       }
     }
 
+    const livePlayers = [];
+    function pauseOtherPlayers(audio) {
+      for (const other of livePlayers) {
+        if (other !== audio && !other.paused) other.pause();
+      }
+    }
+
     function mountMediaPlayer(container, track, mode) {
-      if (mode !== "library" && mode !== "article") {
+      if (mode !== "library" && mode !== "article" && mode !== "dock") {
         throw new Error("Unsupported media player mode");
       }
       const { Player } = window.Shikwasa;
       const title = escapePlayerText(track.title);
       const artist = escapePlayerText(track.sourceName);
       const cover = trustedCoverUrl(track.coverUrl) ?? null;
-      const eager = mode === "article";
+      const eager = mode === "article" || mode === "dock";
       const player = new Player({
         container,
         fixed: { type: "static" },
@@ -181,6 +188,7 @@ export function renderMediaPlayerClient(userId?: string): string {
         player.ui.setTime("duration", track.durationSeconds);
       }
       const audio = player.audio;
+      livePlayers.push(audio);
       audio.disableRemotePlayback = false;
       ${CastPlayback.toString()}
       const detachCast = CastPlayback.attach(player, {
@@ -253,6 +261,7 @@ export function renderMediaPlayerClient(userId?: string): string {
         if (pausedDuringRestore && audio.paused && audio.currentTime > 0) saveProgress(track.slug, audio, true);
       }
       listen(audio, "play", () => {
+        pauseOtherPlayers(audio);
         if (state === "idle") {
           const muted = audio.muted;
           audio.muted = true;
@@ -285,6 +294,8 @@ export function renderMediaPlayerClient(userId?: string): string {
         state = "closed";
         clearTimeout(progressTimers.get(track.slug));
         progressTimers.delete(track.slug);
+        const liveIndex = livePlayers.indexOf(audio);
+        if (liveIndex >= 0) livePlayers.splice(liveIndex, 1);
         // Shikwasa's teardown fires pause and timeupdate at 0, so listeners come off first.
         for (const remove of listeners) remove();
         player.destroy();

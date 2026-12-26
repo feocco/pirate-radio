@@ -1,4 +1,5 @@
 import { alignmentMatchBrowserSource } from "./alignmentMatch.js";
+import { continueListeningBrowserSource } from "./continueListening.js";
 import { readAlongScrollBrowserSource } from "./readAlongScroll.js";
 import { addArticleParts } from "./addArticle.js";
 import { libraryCardImageUrl } from "./cardImage.js";
@@ -11,26 +12,15 @@ import {
   renderMediaPlayerClient,
   serializeMediaPlayerTrackForScript,
 } from "./mediaPlayer.js";
-import { ACCENT, ACCENT_DARK } from "./theme.js";
+import { DARK_PALETTE, FONT_FACE_CSS, FONT_PRELOAD_HTML, LIGHT_PALETTE, paletteCss, themeBootScript, themeClientSource } from "./theme.js";
 import { renderWebAppHead } from "./webAppManifest.js";
 import type { Story, StoryContentBlock } from "./types.js";
 
 const sharedCss = `
+  ${FONT_FACE_CSS}
   :root {
-    color-scheme: light dark;
-
-    --paper: #f3f1ea;
-    --paper-raised: #fbfaf6;
-    --paper-sunken: #e8e4d9;
-    --ink: #16150f;
-    --ink-muted: #5c584c;
-    --ink-faint: #8b8677;
-    --rule: #16150f;
-    --rule-soft: #cfcabb;
-    --accent: ${ACCENT};
-    --on-accent: #fff8f4;
-    --danger: #9d1111;
-    --on-danger: #fff5f5;
+    color-scheme: light;
+    ${paletteCss(LIGHT_PALETTE)}
 
     --text-xs: 12px;
     --text-sm: 14px;
@@ -48,29 +38,33 @@ const sharedCss = `
     --space-5: 36px;
     --space-6: 56px;
 
-    --sans: "Helvetica Neue", Arial, Helvetica, sans-serif;
-    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: "Inter", "Helvetica Neue", Arial, Helvetica, sans-serif;
+    --serif: "Newsreader", Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --dock-space: calc(var(--dock-measured, 0px) + env(safe-area-inset-bottom, 0px));
 
     font-family: var(--sans);
   }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    ${paletteCss(DARK_PALETTE)}
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    ${paletteCss(LIGHT_PALETTE)}
+  }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --paper: #14130e;
-      --paper-raised: #1e1c15;
-      --paper-sunken: #0d0c09;
-      --ink: #efece2;
-      --ink-muted: #a49e8e;
-      --ink-faint: #7c7768;
-      --rule: #d9d5c8;
-      --rule-soft: #3b382e;
-      --accent: ${ACCENT_DARK};
-      --on-accent: #1a0c05;
-      --danger: #e26060;
-      --on-danger: #200606;
+    html:not([data-theme="light"]) {
+      color-scheme: dark;
+      ${paletteCss(DARK_PALETTE)}
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.45; -webkit-font-smoothing: antialiased; padding-bottom: var(--dock-space); }
+  body:has(.add-fab:not([hidden])) { padding-bottom: calc(var(--dock-space) + 72px); }
+  html[data-theme="dark"] body { background-color: var(--paper); background-image: radial-gradient(120% 60% at 50% -10%, #221c14 0%, var(--paper) 60%); background-attachment: fixed; }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) body { background-color: var(--paper); background-image: radial-gradient(120% 60% at 50% -10%, #221c14 0%, var(--paper) 60%); background-attachment: fixed; }
+  }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -87,7 +81,7 @@ const sharedCss = `
   .account-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: var(--text-xs); font-weight: 700; }
   .account-chevron { width: 7px; height: 7px; margin: -3px 2px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
   .account-trigger[aria-expanded="true"] .account-chevron { margin-top: 3px; transform: rotate(225deg); }
-  .account-popover { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; min-width: 190px; padding: 5px; border: 1px solid var(--rule); background: var(--paper-raised); box-shadow: 3px 3px 0 rgba(0, 0, 0, .16); }
+  .account-popover { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; min-width: 190px; padding: 5px; border: 1px solid var(--rule); background: var(--paper-raised); box-shadow: 3px 3px 0 rgba(0, 0, 0, .16); }
   .account-popover[hidden] { display: none; }
   .account-action { display: block; width: 100%; padding: 9px 11px; border: 0; background: transparent; color: var(--ink); text-align: left; text-decoration: none; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
   .account-action:hover { background: var(--paper-sunken); }
@@ -101,7 +95,13 @@ const sharedCss = `
   .deck { max-width: 62ch; margin-top: var(--space-3); font-size: var(--text-xl); line-height: 1.4; color: var(--ink-muted); }
 
   .library { display: grid; gap: var(--space-4); margin: var(--space-4) auto var(--space-6); }
-  .item { display: grid; grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: auto auto; gap: 0; padding: 0; border: 1px solid var(--rule-soft); background: var(--paper-raised); overflow: hidden; }
+  .continue-listening { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: var(--ink); color: var(--paper); }
+  .continue-listening img { width: 84px; height: 64px; object-fit: cover; border-radius: 12px; background: var(--paper-sunken); }
+  .continue-listening small { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; font-weight: 700; margin-bottom: 3px; }
+  .continue-listening b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.25; font-weight: 650; }
+  .continue-listening .continue-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; opacity: .8; }
+  .continue-listening button { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; cursor: pointer; font-size: 18px; }
+  .item { display: grid; grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: auto auto; gap: 0; padding: 0; border: 1px solid var(--rule-soft); border-radius: 18px; background: var(--paper-raised); overflow: hidden; }
   .thumb { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 190px; object-fit: cover; background: var(--paper-sunken); border: 0; display: block; }
   .item-body { grid-column: 2; grid-row: 1; min-width: 0; padding: var(--space-4); }
   .item h2 { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-2xl); font-weight: 800; }
@@ -252,11 +252,10 @@ const sharedCss = `
   .article-meta:last-of-type { border-bottom: 1px solid var(--rule-soft); padding-bottom: var(--space-3); margin-bottom: var(--space-4); }
   .hero-image { width: 100%; max-height: 480px; object-fit: cover; border: 1px solid var(--rule-soft); display: block; }
   .player-panel { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; background: var(--paper); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-soft); margin-top: var(--space-4); }
-  .player-panel .media-player { margin-top: 0; flex: 1 1 100%; }
 
   .body { max-width: 68ch; margin: var(--space-5) auto 0; font-family: var(--serif); }
-  .body p, .body blockquote, .body li { font-size: var(--text-lg); line-height: 1.65; margin: 0 0 var(--space-4); }
-  .body h2 { font-family: var(--sans); font-size: var(--text-2xl); margin: var(--space-6) 0 var(--space-3); font-weight: 800; }
+  .body p, .body blockquote, .body li { font-size: 19.5px; line-height: 1.64; margin: 0 0 var(--space-4); }
+  .body h2 { font-family: var(--serif); font-size: var(--text-2xl); margin: var(--space-6) 0 var(--space-3); font-weight: 650; }
   .body blockquote { border-left: 3px solid var(--accent); padding-left: var(--space-3); margin-left: 0; color: var(--ink-muted); font-style: italic; }
   .body ul { margin: 0 0 var(--space-4); padding-left: var(--space-4); }
   .word { transition: opacity .18s ease; }
@@ -268,11 +267,23 @@ const sharedCss = `
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
+  html[data-theme="dark"] .article-shell.read-along .word.current {
+    box-shadow: none;
+    color: #fff8ee;
+    text-shadow: 0 0 14px rgba(255,140,80,.95), 0 0 2px rgba(255,180,120,.9);
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) .article-shell.read-along .word.current {
+      box-shadow: none;
+      color: #fff8ee;
+      text-shadow: 0 0 14px rgba(255,140,80,.95), 0 0 2px rgba(255,180,120,.9);
+    }
+  }
   #resume-following {
     position: fixed;
     right: 16px;
-    bottom: 16px;
-    z-index: 4;
+    bottom: calc(16px + var(--dock-space));
+    z-index: 45;
     padding: 8px 12px;
     border: 1px solid var(--rule-soft);
     background: var(--paper-raised);
@@ -292,11 +303,43 @@ const sharedCss = `
   .admin-label { font-size: var(--text-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-muted); }
   .admin-value { font-weight: 600; }
 
+  .listen-dock { position: fixed; z-index: 40; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); border-radius: 22px; background: color-mix(in srgb, var(--paper-raised) 92%, transparent); backdrop-filter: blur(14px); border: 1px solid var(--rule-soft); box-shadow: 0 14px 40px -12px rgba(22,21,15,.35); padding: 10px 12px 12px; }
+  .listen-dock[hidden] { display: none; }
+  .listen-dock-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .listen-dock-open { display: flex; gap: 12px; align-items: center; min-width: 0; text-decoration: none; color: inherit; }
+  .listen-dock-open img { width: 46px; height: 46px; flex: none; object-fit: cover; border-radius: 12px; background: var(--paper-sunken); }
+  .listen-dock-open span { min-width: 0; }
+  .listen-dock-title { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .listen-dock-status { display: block; font-size: 12px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .listen-dock .media-player { margin: 0; }
+  .listen-dock .media-player.compact .shk-player { padding: 0; }
+  .listen-dock .media-player.compact .shk-controls { --player-edge: 0px; padding-inline: 0; }
+  .listen-dock .media-player.compact .shk-btn_more,
+  .listen-dock .media-player.compact .shk-controls_extra { display: none; }
+  .listen-dock .media-player.compact .shk-controls_basic { grid-template-columns: auto auto auto auto minmax(0, 1fr); }
+  .listen-dock .media-player.compact .shk-btn_speed { grid-column: 1; }
+  .listen-dock .media-player.compact .shk-btn_backward { grid-column: 2; }
+  .listen-dock .media-player.compact .shk-btn_toggle { grid-column: 3; }
+  .listen-dock .media-player.compact .shk-btn_forward { grid-column: 4; }
+  @media (min-width: 761px) {
+    .continue-listening { grid-template-columns: 120px minmax(0, 1fr) auto; }
+    .continue-listening img { width: 120px; height: 72px; }
+    .continue-listening b { font-size: 19px; -webkit-line-clamp: 1; }
+    .listen-dock { left: 50%; right: auto; width: min(760px, calc(100% - 48px)); transform: translateX(-50%); }
+    .listen-dock-row { grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); align-items: center; }
+  }
+
   @media (max-width: 760px) {
     .item { grid-template-columns: 1fr; }
     .item > .thumb { grid-column: 1; grid-row: 1; height: auto; min-height: 0; aspect-ratio: 16 / 10; }
     .item-body { grid-column: 1; grid-row: 2; padding: var(--space-3); }
+    .item h2 { padding-right: 64px; }
     .card-player-footer { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-3); }
+    .listen-dock .media-player.compact .shk-btn_speed { display: none; }
+    .listen-dock .media-player.compact .shk-controls_basic { grid-template-columns: auto auto auto minmax(0, 1fr); }
+    .listen-dock .media-player.compact .shk-btn_backward { grid-column: 1; }
+    .listen-dock .media-player.compact .shk-btn_toggle { grid-column: 2; }
+    .listen-dock .media-player.compact .shk-btn_forward { grid-column: 3; }
     .toolbar { align-items: stretch; }
     .select, .search { width: 100%; }
     .library-filterbtn-label { display: none; }
@@ -321,14 +364,17 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pirate Radio</title>
+  <script>${themeBootScript()}</script>
+  ${FONT_PRELOAD_HTML}
   ${renderWebAppHead()}
   ${renderMediaPlayerAssets()}
   <style>${sharedCss}${add.css}</style>
 </head>
 <body>
   ${renderChrome("library", user, identitySettingsUrl, isAdmin)}
+  <div id="reader-page">
   <section class="toolbar wrap" aria-label="Library controls">
     <div class="library-searchrow">
       <div class="library-searchfield" id="library-searchfield">
@@ -346,7 +392,9 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   </section>
   ${add.activity}
   <main id="library" class="library wrap">Loading...</main>
-  <script>
+  </div>
+  <script id="reader-boot">
+    (function() {
     const root = document.getElementById("library");
     const searchInput = document.getElementById("library-search");
     const searchField = document.getElementById("library-searchfield");
@@ -366,6 +414,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     }
 
     ${renderMediaPlayerClient(user?.id)}
+    ${continueListeningBrowserSource}
     ${librarySearchClientSource()}
     let filterState = parseLibraryFilterUrl(window.location.search);
 
@@ -474,12 +523,14 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
           empty.textContent = "No audio for this source yet.";
         }
         root.append(empty);
+        renderContinueListening();
         return;
       }
       const hitBySlug = visible.hits ? new Map(visible.hits.map((hit) => [hit.slug, hit])) : null;
       for (const item of visible.items) {
         renderLibraryItem(item, hitBySlug ? hitBySlug.get(item.slug) : null);
       }
+      renderContinueListening();
     }
 
     function renderLibraryItem(item, hit) {
@@ -668,6 +719,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       applyProgressMap(progressBySlug);
       searchInput.value = filterState.q;
       renderLibrary();
+      renderContinueListening();
       if (filterState.q.trim()) ensureLibraryTexts();
     }
 
@@ -689,7 +741,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       }
     });
     filterOpen.addEventListener("click", openFilterPanel);
-    document.addEventListener("keydown", (event) => {
+    function onLibraryKeydown(event) {
       if (filterPanel) {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -716,12 +768,63 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
         event.preventDefault();
         searchInput.focus();
       }
-    });
+    }
+    document.addEventListener("keydown", onLibraryKeydown);
+    function renderContinueListening() {
+      document.getElementById("continue-listening")?.remove();
+      const choice = continueListeningChoice(libraryItems, progressBySlug);
+      if (!choice) {
+        if (!window.__pirateRadioDock) syncListenDock(undefined);
+        return;
+      }
+      const banner = document.createElement("section");
+      banner.id = "continue-listening";
+      banner.className = "continue-listening";
+      const image = document.createElement("img");
+      image.alt = "";
+      const storedSrc = localImageUrl(choice.item.imageUrl);
+      image.src = storedSrc ? (libraryCardImageUrl(storedSrc) || storedSrc) : "";
+      const copy = document.createElement("div");
+      copy.innerHTML = "<small>Continue listening</small><b></b><div class=\\"continue-meta\\"></div>";
+      copy.querySelector("b").textContent = choice.item.title;
+      copy.querySelector(".continue-meta").textContent = choice.minutesLeft + " min left";
+      const resume = document.createElement("button");
+      resume.type = "button";
+      resume.setAttribute("aria-label", "Resume " + choice.item.title);
+      resume.textContent = "▶";
+      banner.append(image, copy, resume);
+      const start = () => {
+        syncListenDock(choice.item, true);
+      };
+      resume.addEventListener("click", start);
+      banner.addEventListener("click", (event) => {
+        if (event.target === resume) return;
+        const href = "/article/" + encodeURIComponent(choice.item.slug);
+        if (window.pirateRadioSwap) window.pirateRadioSwap(href, true);
+        else location.href = href;
+      });
+      root.prepend(banner);
+      const live = window.__pirateRadioDock;
+      if (live?.track) syncListenDock(live.track, false);
+      else syncListenDock(choice.item, false);
+    }
+
+    ${listenDockClientSource()}
+    function destroyReaderPage() {
+      destroyLibraryPlayers();
+      document.removeEventListener("keydown", onLibraryKeydown);
+      if (filterPanel) closeFilterPanel();
+    }
+    window.__destroyLibraryPlayers = destroyLibraryPlayers;
+    window.__destroyReaderPage = destroyReaderPage;
     loadLibrary().catch((error) => {
       root.textContent = error.message;
     });
+    })();
   </script>
+  ${renderListenDock()}
   ${add.tail}
+  <script>${readerNavBrowserSource()}</script>
 </body>
 </html>`;
 }
@@ -759,14 +862,17 @@ export function renderArticleHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>${escapeHtml(story.title)} - Pirate Radio</title>
+  <script>${themeBootScript()}</script>
+  ${FONT_PRELOAD_HTML}
   ${renderWebAppHead()}
   ${renderMediaPlayerAssets()}
   <style>${sharedCss}</style>
 </head>
 <body>
   ${renderChrome("library", identity.user, identity.identitySettingsUrl, Boolean(identity.isAdmin))}
+  <div id="reader-page">
   <article class="article-shell">
     <header class="article-hero">
       <div class="kicker">${escapeHtml(item.sourceName ?? "Pirate Radio")}</div>
@@ -786,22 +892,25 @@ export function renderArticleHtml(
       <a class="readlink" href="/">Library</a>
       <a class="readlink secondary" href="${escapeAttribute(item.audioUrl)}" download="${escapeAttribute(item.slug)}.mp3">Download MP3</a>
       ${identity.isAdmin ? `<form class="danger-form" method="post" action="${escapeAttribute(`/admin/articles/${encodeURIComponent(item.slug)}/delete`)}" onsubmit="return window.confirm('Delete this article? A recoverable archive will be kept.');"><button class="button danger-button" type="submit">Delete article</button></form>` : ""}
-      <div id="article-player" class="media-player"></div>
     </section>
     <section class="body" id="story-body">
       ${blocks.map(renderBlock).join("\n")}
     </section>
     ${item.hasAlignment && item.alignmentUrl ? `<button type="button" id="resume-following" hidden>Resume following</button>` : ""}
   </article>
-  <script>
+  </div>
+  ${renderListenDock()}
+  <script id="reader-boot">
+    (function() {
     ${renderMediaPlayerClient(identity.user?.id)}
-    const { audio } = mountMediaPlayer(
-      document.getElementById("article-player"),
-      ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(playerItem))},
-      "article",
-    );
-    ${item.hasAlignment && item.alignmentUrl ? renderAlignmentScript(item.alignmentUrl) : ""}
+    ${listenDockClientSource()}
+    const articleTrack = ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(playerItem))};
+    const dockMount = syncListenDock(articleTrack, false);
+    const audio = dockMount.audio;
+    ${item.hasAlignment && item.alignmentUrl ? renderAlignmentScript(item.alignmentUrl) : "window.__destroyReaderPage = function() {};"}
+    })();
   </script>
+  <script>${readerNavBrowserSource()}</script>
 </body>
 </html>`;
 }
@@ -811,8 +920,9 @@ export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: st
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Admin - Pirate Radio</title>
+  <script>${themeBootScript()}</script>
   ${renderWebAppHead()}
   <style>${sharedCss}</style>
 </head>
@@ -901,6 +1011,7 @@ function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySe
     <button type="button" class="account-trigger" id="account-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu-list" aria-label="Account menu for ${escapeAttribute(user.username)}"><span class="account-avatar" aria-hidden="true">${escapeHtml(user.username.slice(0, 1).toUpperCase())}</span><span>${escapeHtml(user.username)}</span><span class="account-chevron" aria-hidden="true"></span></button>
     <div class="account-popover" id="account-menu-list" role="menu" hidden>
       ${adminItem}
+      <button type="button" class="account-action" role="menuitem" id="theme-toggle">Dark mode</button>
       ${identitySettingsUrl ? `<a class="account-action" role="menuitem" href="${escapeAttribute(identitySettingsUrl)}">Edit profile</a>` : ""}
       <form class="account-logout" method="post" action="/auth/logout"><button class="account-action" role="menuitem" type="submit">Log out</button></form>
     </div>
@@ -925,10 +1036,136 @@ function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySe
         accountTrigger.focus();
       }
     });
+    ${themeClientSource()}
   </script>` : "";
   return `<header class="masthead">
     <div class="masthead-inner wrap"><a class="${brandClass}" href="/" aria-label="Pirate Radio home"><span class="mark">PR</span><span class="wordmark">Pirate Radio</span></a>${account}</div>
   </header>${accountScript}`;
+}
+
+function renderListenDock(): string {
+  return `<aside id="listen-dock" class="listen-dock" hidden>
+    <div class="listen-dock-row">
+      <a class="listen-dock-open" id="listen-dock-open" href="/">
+        <img alt="" id="listen-dock-cover" hidden>
+        <span><b class="listen-dock-title" id="listen-dock-title"></b><small class="listen-dock-status" id="listen-dock-status"></small></span>
+      </a>
+      <div id="article-player" class="media-player compact"></div>
+    </div>
+  </aside>`;
+}
+
+function listenDockClientSource(): string {
+  return `
+    function syncDockSpace() {
+      const dock = document.getElementById("listen-dock");
+      const measured = dock && !dock.hidden ? Math.ceil(dock.getBoundingClientRect().height) + 12 : 0;
+      document.documentElement.style.setProperty("--dock-measured", measured + "px");
+    }
+    function dockMinutesLeft(audio, track) {
+      const duration = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : track.durationSeconds;
+      if (!duration) return "";
+      const left = Math.max(0, duration - (audio?.currentTime || 0));
+      return Math.max(1, Math.round(left / 60)) + " min left";
+    }
+    function paintDockStatus(track, audio) {
+      const status = document.getElementById("listen-dock-status");
+      if (!status) return;
+      const playing = audio && !audio.paused && !audio.ended;
+      const left = dockMinutesLeft(audio, track);
+      status.textContent = playing ? (left ? left : "Playing") : (left ? "Resume · " + left : "Listen");
+    }
+    function syncListenDock(track, autoplay) {
+      const dock = document.getElementById("listen-dock");
+      const host = document.getElementById("article-player");
+      if (!dock || !host) return { audio: undefined };
+      if (!track) {
+        dock.hidden = true;
+        syncDockSpace();
+        return window.__pirateRadioDock || { audio: undefined };
+      }
+      const current = window.__pirateRadioDock;
+      if (!current || current.slug !== track.slug) {
+        if (current?.mounted) current.mounted.destroy();
+        host.textContent = "";
+        const mounted = mountMediaPlayer(host, track, document.getElementById("story-body") ? "dock" : "library");
+        window.__pirateRadioDock = { slug: track.slug, mounted, audio: mounted.audio, track };
+        mounted.audio.addEventListener("play", () => paintDockStatus(track, mounted.audio));
+        mounted.audio.addEventListener("pause", () => paintDockStatus(track, mounted.audio));
+        mounted.audio.addEventListener("timeupdate", () => paintDockStatus(track, mounted.audio));
+      }
+      const state = window.__pirateRadioDock;
+      dock.hidden = false;
+      const open = document.getElementById("listen-dock-open");
+      const title = document.getElementById("listen-dock-title");
+      const cover = document.getElementById("listen-dock-cover");
+      if (open) open.href = "/article/" + encodeURIComponent(track.slug);
+      if (title) title.textContent = track.title;
+      if (cover) {
+        if (track.coverUrl) { cover.src = track.coverUrl; cover.hidden = false; }
+        else cover.hidden = true;
+      }
+      paintDockStatus(track, state.audio);
+      if (autoplay) state.audio.play().catch(() => {});
+      syncDockSpace();
+      requestAnimationFrame(syncDockSpace);
+      return state;
+    }
+    window.__syncDockSpace = syncDockSpace;
+    if (!window.__dockSpaceBound) {
+      window.__dockSpaceBound = true;
+      window.addEventListener("resize", () => window.__syncDockSpace?.());
+    }
+  `;
+}
+
+function readerNavBrowserSource(): string {
+  return `
+    function pirateRadioIsAppPath(path) {
+      return path === "/" || path.indexOf("/article/") === 0;
+    }
+    window.pirateRadioSwap = pirateRadioSwap;
+    async function pirateRadioSwap(url, push) {
+      const response = await fetch(url, { credentials: "same-origin" });
+      if (!response.ok) { location.href = url; return; }
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const next = doc.getElementById("reader-page");
+      const current = document.getElementById("reader-page");
+      const boot = doc.getElementById("reader-boot");
+      if (!next || !current) { location.href = url; return; }
+      window.__destroyReaderPage?.();
+      window.__destroyLibraryPlayers?.();
+      current.replaceWith(next);
+      document.title = doc.title;
+      if (push) history.pushState({ pirateRadio: true }, "", url);
+      document.getElementById("reader-boot")?.remove();
+      if (boot) {
+        const script = document.createElement("script");
+        script.id = "reader-boot";
+        script.textContent = boot.textContent;
+        document.body.append(script);
+      }
+      const library = new URL(url, location.href).pathname === "/";
+      for (const id of ["add-open", "add-dialog", "add-fab-spacer"]) {
+        const node = document.getElementById(id);
+        if (node) node.hidden = !library;
+      }
+      window.scrollTo(0, 0);
+    }
+    document.addEventListener("click", (event) => {
+      const link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+      if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const url = new URL(link.href, location.href);
+      if (url.origin !== location.origin || !pirateRadioIsAppPath(url.pathname)) return;
+      if (link.hasAttribute("download")) return;
+      event.preventDefault();
+      pirateRadioSwap(url.pathname + url.search, true);
+    });
+    window.addEventListener("popstate", () => {
+      pirateRadioSwap(location.pathname + location.search, false);
+    });
+  `;
 }
 
 function renderBlock(block: StoryContentBlock): string {
@@ -1021,8 +1258,10 @@ function renderAlignmentScript(alignmentUrl: string): string {
 
     function viewportMetrics() {
       const view = window.visualViewport;
+      const dock = document.getElementById("listen-dock");
+      const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
       return {
-        height: view?.height ?? window.innerHeight,
+        height: (view?.height ?? window.innerHeight) - dockHeight,
         offsetTop: view?.offsetTop ?? 0,
       };
     }
@@ -1108,29 +1347,46 @@ function renderAlignmentScript(alignmentUrl: string): string {
       })
       .catch(() => {});
 
+    function onScroll() {
+      if (!programmaticScroll) pauseFollow();
+    }
+    function onKeydown(event) {
+      if (event.key === " " && activatesFocusedControl(event.target)) return;
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) pauseFollow();
+    }
+    function onScrollEnd() {
+      programmaticScroll = false;
+    }
+    function onViewportResize() {
+      if (followAudio) followActiveWord(document.querySelector(".word.current"), false);
+    }
+    function onResumeFollowing() {
+      followAudio = true;
+      if (resumeFollowing) resumeFollowing.hidden = true;
+      followActiveWord(document.querySelector(".word.current"), true);
+    }
     audio.addEventListener("play", startTracking);
     audio.addEventListener("pause", stopTracking);
     audio.addEventListener("ended", stopTracking);
     window.addEventListener("wheel", pauseFollow, { passive: true });
     window.addEventListener("touchmove", pauseFollow, { passive: true });
-    window.addEventListener("scroll", () => {
-      if (!programmaticScroll) pauseFollow();
-    }, { passive: true });
-    window.addEventListener("keydown", (event) => {
-      if (event.key === " " && activatesFocusedControl(event.target)) return;
-      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) pauseFollow();
-    });
-    window.addEventListener("scrollend", () => {
-      programmaticScroll = false;
-    });
-    window.visualViewport?.addEventListener("resize", () => {
-      if (followAudio) followActiveWord(document.querySelector(".word.current"), false);
-    });
-    resumeFollowing?.addEventListener("click", () => {
-      followAudio = true;
-      if (resumeFollowing) resumeFollowing.hidden = true;
-      followActiveWord(document.querySelector(".word.current"), true);
-    });`;
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeydown);
+    window.addEventListener("scrollend", onScrollEnd);
+    window.visualViewport?.addEventListener("resize", onViewportResize);
+    resumeFollowing?.addEventListener("click", onResumeFollowing);
+    window.__destroyReaderPage = function() {
+      stopTracking();
+      audio.removeEventListener("play", startTracking);
+      audio.removeEventListener("pause", stopTracking);
+      audio.removeEventListener("ended", stopTracking);
+      window.removeEventListener("wheel", pauseFollow);
+      window.removeEventListener("touchmove", pauseFollow);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKeydown);
+      window.removeEventListener("scrollend", onScrollEnd);
+      window.visualViewport?.removeEventListener("resize", onViewportResize);
+    };`;
 }
 
 function escapeHtml(value: string): string {

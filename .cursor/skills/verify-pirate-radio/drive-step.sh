@@ -5,9 +5,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 STEP="${1:-all}"
 case "$STEP" in
-  all|health|auth|article|read-along|queue) ;;
+  all|health|auth|article|read-along|look|queue) ;;
   *)
-    echo "usage: npm run verify:drive -- all|health|auth|article|read-along|queue" >&2
+    echo "usage: npm run verify:drive -- all|health|auth|article|read-along|look|queue" >&2
     exit 2
     ;;
 esac

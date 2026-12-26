@@ -47,6 +47,7 @@ import {
   submissionQueueText,
 } from "./reader.js";
 import { renderShareTargetPage, shareIntake, shareResultMessage, type ShareFields } from "./shareTarget.js";
+import { FONT_FILES, isFontFileName, readFontFile } from "./fonts.js";
 import { readPwaIcon, webAppManifestBody } from "./webAppManifest.js";
 import { getPirateRadioOpenApiDocument, renderPirateRadioDocsHtml } from "./serviceDocs.js";
 import {
@@ -496,6 +497,21 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
     }
     if (adminPath(url.pathname) && !principal.isAdmin) {
       json(response, 403, { error: "admin_required" });
+      return;
+    }
+    if (request.method === "GET" && url.pathname.startsWith("/fonts/")) {
+      const fileName = url.pathname.slice("/fonts/".length);
+      if (!isFontFileName(fileName)) {
+        json(response, 404, { error: "not_found" });
+        return;
+      }
+      const body = await readFontFile(fileName);
+      response.writeHead(200, {
+        "content-type": FONT_FILES[fileName],
+        "content-length": String(body.byteLength),
+        "cache-control": "private, max-age=86400",
+      });
+      response.end(body);
       return;
     }
     if (request.method === "GET" && url.pathname.startsWith("/vendor/shikwasa/")) {

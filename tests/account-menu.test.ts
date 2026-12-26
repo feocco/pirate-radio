@@ -46,6 +46,7 @@ describe("account menu", () => {
       expect(html).toContain('href="/admin"');
       expect(html).toContain(">Admin</a>");
       expect(html).toContain(">Edit profile</a>");
+      expect(html).toContain('id="theme-toggle"');
       expect(html).toContain(">Log out</button>");
       expect(html).not.toContain('class="navlink');
       expect(html).not.toContain('aria-label="Primary"');

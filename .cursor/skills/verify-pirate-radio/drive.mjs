@@ -26,7 +26,7 @@ const expectedArticles = [
 ];
 
 const step = process.argv[2] ?? "all";
-const knownSteps = new Set(["all", "health", "auth", "article", "read-along", "queue"]);
+const knownSteps = new Set(["all", "health", "auth", "article", "read-along", "look", "queue"]);
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -141,6 +141,10 @@ async function authChecks(page, state) {
 }
 
 async function articleChecks(page, state) {
+  if (new URL(page.url()).pathname !== "/") {
+    await page.goto(`${state.publicUrl}/`, { waitUntil: "domcontentloaded" });
+    await page.locator(".item").first().waitFor();
+  }
   const audioWait = page.waitForResponse(
     (response) => {
       try {
@@ -150,11 +154,15 @@ async function articleChecks(page, state) {
       }
     },
     { timeout: 15000 },
-  );
-  await page.getByRole("link", { name: expectedArticles[0].title }).click();
+  ).catch(() => undefined);
+  await page.locator(`.item h2 a[href="/article/${expectedArticles[0].slug}"]`).click();
   await page.waitForURL((url) => url.pathname === `/article/${expectedArticles[0].slug}`);
   const audio = await audioWait;
-  assert(audio.status() === 200 || audio.status() === 206, `audio status ${audio.status()}`);
+  if (audio) assert(audio.status() === 200 || audio.status() === 206, `audio status ${audio.status()}`);
+  else {
+    const status = await page.evaluate(async (slug) => (await fetch(`/audio/${slug}.mp3`, { headers: { range: "bytes=0-1" } })).status, expectedArticles[0].slug);
+    assert(status === 200 || status === 206, `audio status ${status}`);
+  }
   await page.locator(".article-hero h1").waitFor();
   assert((await page.locator(".article-hero h1").innerText()) === expectedArticles[0].title, "article h1 mismatch");
   assert((await page.locator(".article-meta").first().innerText()).includes("By Mara Whitfield"), "byline missing");
@@ -175,7 +183,7 @@ async function articleChecks(page, state) {
   assert(emptyResponse.status() === 404, `empty progress status ${emptyResponse.status()}`);
   assert(empty.error === "progress_not_found", "empty progress error mismatch");
   await page.screenshot({ path: path.join(state.evidenceDir, "article.png"), fullPage: true });
-  log(state.evidenceDir, `article audio ${audio.status()}`);
+  log(state.evidenceDir, `article audio ${audio?.status() ?? "dock"}`);
   log(state.evidenceDir, "progress 100");
 }
 
@@ -285,13 +293,16 @@ async function readAlongChecks(page, state) {
       otherOpacity: other ? Number(getComputedStyle(other).opacity) : 1,
       sentenceOpacity: sentence ? Number(getComputedStyle(sentence).opacity) : 0,
       underline: currentStyle?.boxShadow ?? "",
+      glow: currentStyle?.textShadow ?? "",
     };
   });
   assert(playing.current, "no current word while playing");
   assert(playing.currentOpacity === 1, `active word opacity ${playing.currentOpacity}`);
   assert(playing.sentenceOpacity === 1, `active sentence opacity ${playing.sentenceOpacity}`);
   assert(playing.otherOpacity > 0.3 && playing.otherOpacity < 0.4, `inactive opacity ${playing.otherOpacity}`);
-  assert(playing.underline.includes("inset"), `active word underline missing: ${playing.underline}`);
+  const dark = await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark" || (!document.documentElement.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches));
+  if (dark) assert(playing.glow && playing.glow !== "none", `active word glow missing: ${playing.glow}`);
+  else assert(playing.underline.includes("inset"), `active word underline missing: ${playing.underline}`);
   const afterBox = await neighbor.evaluate((node) => ({ x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }));
   assert(Math.abs(beforeBox.x - afterBox.x) < 1 && Math.abs(beforeBox.y - afterBox.y) < 1, "highlight shifted layout");
   assert(Math.abs(beforeBox.width - afterBox.width) < 1 && Math.abs(beforeBox.height - afterBox.height) < 1, "highlight changed word size");
@@ -335,7 +346,9 @@ async function readAlongChecks(page, state) {
     const current = document.querySelector(".word.current");
     if (!current) return false;
     const box = current.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
+    const dock = document.getElementById("listen-dock");
+    const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+    const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
     const center = (box.top + box.bottom) / 2;
     return center >= height * 0.3 && center <= height * 0.7;
   }, null, { timeout: 5000 });
@@ -343,7 +356,9 @@ async function readAlongChecks(page, state) {
     const current = document.querySelector(".word.current");
     if (!current) return undefined;
     const box = current.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
+    const dock = document.getElementById("listen-dock");
+    const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+    const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
     return { wordTop: box.top, wordBottom: box.bottom, wordCenter: (box.top + box.bottom) / 2, view: height };
   });
   assert(band, "active word missing for follow-scroll");
@@ -368,7 +383,9 @@ async function readAlongChecks(page, state) {
     const current = document.querySelector(".word.current");
     if (!current) return false;
     const box = current.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
+    const dock = document.getElementById("listen-dock");
+    const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+    const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
     const center = (box.top + box.bottom) / 2;
     return center >= height * 0.3 && center <= height * 0.7;
   }, null, { timeout: 5000 });
@@ -376,7 +393,9 @@ async function readAlongChecks(page, state) {
     const current = document.querySelector(".word.current");
     if (!current) return undefined;
     const box = current.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
+    const dock = document.getElementById("listen-dock");
+    const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+    const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
     return { wordCenter: (box.top + box.bottom) / 2, view: height };
   });
   assert(bandAfterBack, "active word missing after Resume following");
@@ -449,6 +468,197 @@ async function queueChecks(page, state) {
   log(state.evidenceDir, "queue redirected home");
 }
 
+async function lookChecks(page, state) {
+  const regulators = expectedArticles[1];
+  const viewports = [
+    { width: 412, height: 800, tag: "412" },
+    { width: 1280, height: 900, tag: "1280" },
+  ];
+  const proof = { viewports: {} };
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const reset = await page.request.put(`${state.publicUrl}/progress/${regulators.slug}`, {
+      headers: { "content-type": "application/json", origin: state.publicUrl },
+      data: { positionSeconds: 42, durationSeconds: 210 },
+    });
+    assert(reset.status() === 200, `progress reset status ${reset.status()}`);
+    await page.goto(`${state.publicUrl}/`, { waitUntil: "domcontentloaded" });
+    await page.locator("#continue-listening").waitFor();
+    const banner = await page.locator("#continue-listening").innerText();
+    assert(/continue listening/i.test(banner), "continue banner label missing");
+    assert(banner.includes(regulators.title), `continue banner title was ${banner}`);
+    assert(/min left/.test(banner), `continue banner missing time left: ${banner}`);
+    const radius = await page.locator(".item").first().evaluate((node) => Number.parseFloat(getComputedStyle(node).borderRadius));
+    assert(radius >= 16, `card radius ${radius}`);
+    await page.locator("#continue-listening button").click();
+    await page.waitForFunction(() => {
+      const audio = window.__pirateRadioDock?.audio;
+      return audio && !audio.paused && audio.currentTime >= 40;
+    }, null, { timeout: 10000 });
+    const resumedAt = await page.evaluate(() => window.__pirateRadioDock.audio.currentTime);
+    assert(resumedAt >= 40 && resumedAt < 55, `resume started at ${resumedAt}`);
+    const beforeNav = await page.evaluate(() => ({ t: window.__pirateRadioDock.audio.currentTime, paused: window.__pirateRadioDock.audio.paused }));
+    await page.locator(`.item h2 a[href="/article/${regulators.slug}"]`).click();
+    await page.waitForURL((url) => url.pathname === `/article/${regulators.slug}`);
+    await page.locator("#listen-dock").waitFor();
+    const afterArticle = await page.evaluate(() => ({ t: window.__pirateRadioDock.audio.currentTime, paused: window.__pirateRadioDock.audio.paused }));
+    assert(!afterArticle.paused, "dock paused after opening the article");
+    assert(afterArticle.t + 0.4 >= beforeNav.t, `audio restarted after article nav: ${beforeNav.t} -> ${afterArticle.t}`);
+    assert(await page.locator("#add-open").isHidden(), "Add stayed visible on the article");
+    await page.locator("#article-player .shk-btn_toggle").click();
+    await page.waitForFunction(() => window.__pirateRadioDock.audio.paused, null, { timeout: 5000 });
+    await page.locator("#article-player .shk-btn_toggle").click();
+    await page.waitForFunction(() => !window.__pirateRadioDock.audio.paused, null, { timeout: 5000 });
+    const bar = page.locator("#article-player .shk-bar");
+    const barBox = await bar.boundingBox();
+    assert(barBox, "dock progress bar missing");
+    await bar.click({ position: { x: Math.max(1, barBox.width * 0.2), y: Math.max(1, barBox.height / 2) } });
+    await page.waitForFunction(() => window.__pirateRadioDock.audio.currentTime < 20, null, { timeout: 5000 });
+    await page.getByRole("link", { name: "Pirate Radio home" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.locator(".item").first().waitFor();
+    const afterLibrary = await page.evaluate(() => ({ t: window.__pirateRadioDock.audio.currentTime, paused: window.__pirateRadioDock.audio.paused }));
+    assert(!afterLibrary.paused, "dock paused after returning to the library");
+    assert(await page.locator("#add-open").isVisible(), "Add stayed hidden on the library");
+    await page.locator("#listen-dock-open").click();
+    await page.waitForURL((url) => url.pathname === `/article/${regulators.slug}`);
+    await page.getByRole("link", { name: "Pirate Radio home" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.locator(".item").last().waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const clear = await page.evaluate(() => {
+      const dock = document.getElementById("listen-dock").getBoundingClientRect();
+      const items = document.querySelectorAll(".item");
+      const last = items[items.length - 1]?.getBoundingClientRect();
+      return { dockTop: dock.top, lastBottom: last?.bottom ?? 0 };
+    });
+    assert(clear.lastBottom <= clear.dockTop + 1, `last card overlapped dock: ${JSON.stringify(clear)}`);
+    proof.viewports[viewport.tag] = { resumedAt, beforeNav, afterArticle, afterLibrary, radius, clear };
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((next) => {
+        localStorage.setItem("pirate-radio-theme", next);
+        document.documentElement.setAttribute("data-theme", next);
+      }, theme);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: path.join(state.evidenceDir, `look-library-${viewport.tag}-${theme}.png`) });
+      await page.goto(`${state.publicUrl}/article/return-of-the-generalist-engineer`, { waitUntil: "domcontentloaded" });
+      await page.locator("#listen-dock").waitFor();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: path.join(state.evidenceDir, `look-article-${viewport.tag}-${theme}.png`) });
+      await page.goto(`${state.publicUrl}/`, { waitUntil: "domcontentloaded" });
+    }
+  }
+
+  await page.setViewportSize({ width: 412, height: 800 });
+  await page.goto(`${state.publicUrl}/article/${regulators.slug}`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    const measured = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-measured")) || 0;
+    document.documentElement.style.setProperty("--dock-measured", `${measured + 34}px`);
+    const dock = document.getElementById("listen-dock");
+    if (dock) dock.style.bottom = "34px";
+  });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const articleClear = await page.evaluate(() => {
+    const dock = document.getElementById("listen-dock").getBoundingClientRect();
+    const body = document.getElementById("story-body").getBoundingClientRect();
+    return { dockTop: dock.top, bodyBottom: body.bottom };
+  });
+  assert(articleClear.bodyBottom <= articleClear.dockTop + 1, `article end overlapped dock: ${JSON.stringify(articleClear)}`);
+
+  await page.goto(`${state.publicUrl}/article/return-of-the-generalist-engineer`, { waitUntil: "domcontentloaded" });
+  await page.setViewportSize({ width: 412, height: 640 });
+  await page.locator("#article-player .shk-btn_toggle").click();
+  await page.waitForFunction(() => document.querySelector(".word.current"), null, { timeout: 10000 });
+  await page.waitForTimeout(800);
+  const follow = await page.evaluate(() => {
+    const current = document.querySelector(".word.current");
+    const box = current.getBoundingClientRect();
+    const dock = document.getElementById("listen-dock");
+    const dockHeight = dock && !dock.hidden ? dock.getBoundingClientRect().height + 12 : 0;
+    const height = (window.visualViewport?.height ?? window.innerHeight) - dockHeight;
+    const center = (box.top + box.bottom) / 2;
+    return { center, height, inBand: center >= height * 0.3 && center <= height * 0.7 };
+  });
+  assert(follow.inBand, `spoken line not centered with dock: ${JSON.stringify(follow)}`);
+
+  await page.goto(`${state.publicUrl}/`, { waitUntil: "domcontentloaded" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.evaluate(() => localStorage.removeItem("pirate-radio-theme"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const systemTheme = await page.evaluate(() => ({
+    stored: document.documentElement.getAttribute("data-theme"),
+    paper: getComputedStyle(document.body).backgroundColor,
+  }));
+  assert(systemTheme.stored == null, `system theme wrote data-theme ${systemTheme.stored}`);
+  assert(systemTheme.paper === "rgb(18, 17, 13)", `system dark paper was ${systemTheme.paper}`);
+  await page.locator("#account-trigger").click();
+  await page.locator("#theme-toggle").click();
+  const afterToggle = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  assert(afterToggle === "light", `theme toggle set ${afterToggle}`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const persisted = await page.evaluate(() => localStorage.getItem("pirate-radio-theme"));
+  assert(persisted === afterToggle, `theme did not persist: ${persisted}`);
+  assert(await page.evaluate(() => document.documentElement.getAttribute("data-theme")) === "light", "reload lost the light theme");
+  const contrast = await page.evaluate(() => {
+    const parse = (value) => {
+      const m = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+    };
+    const lin = (c) => {
+      const x = c / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    const ratio = (a, b) => {
+      const L1 = lum(a);
+      const L2 = lum(b);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    };
+    const ink = parse(getComputedStyle(document.body).color);
+    const paper = parse(getComputedStyle(document.body).backgroundColor);
+    return ratio(ink, paper);
+  });
+  assert(contrast >= 4.5, `body contrast ${contrast}`);
+  await page.goto(`${state.publicUrl}/article/return-of-the-generalist-engineer`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => document.fonts.ready);
+  const fonts = await page.evaluate(() => ({
+    body: getComputedStyle(document.body).fontFamily,
+    story: getComputedStyle(document.getElementById("story-body")).fontFamily,
+  }));
+  assert(/Inter/i.test(fonts.body), `body font ${fonts.body}`);
+  assert(/Newsreader/i.test(fonts.story), `story font ${fonts.story}`);
+  const fontStatus = await page.evaluate(async () => (await fetch("/fonts/InterVariable.woff2")).status);
+  assert(fontStatus === 200, `font status ${fontStatus}`);
+  const cls = await page.evaluate(async () => {
+    let value = 0;
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) value += entry.value;
+      }
+    });
+    observer.observe({ type: "layout-shift", buffered: true });
+    await document.fonts.ready;
+    observer.disconnect();
+    return value;
+  });
+  assert(cls <= 0.1, `font layout shift ${cls}`);
+  proof.articleClear = articleClear;
+  proof.follow = follow;
+  proof.theme = { systemTheme, afterToggle, persisted, contrast, fonts, cls };
+  writeJson(state.evidenceDir, "look.json", proof);
+  log(state.evidenceDir, "look continue regulators");
+  log(state.evidenceDir, "look dock persist");
+  const restoreGeneralist = await page.request.put(`${state.publicUrl}/progress/return-of-the-generalist-engineer`, {
+    headers: { "content-type": "application/json", origin: state.publicUrl },
+    data: { positionSeconds: 100, durationSeconds: 100, ended: true },
+  });
+  const restoreRegulators = await page.request.put(`${state.publicUrl}/progress/${regulators.slug}`, {
+    headers: { "content-type": "application/json", origin: state.publicUrl },
+    data: { positionSeconds: 42, durationSeconds: 210 },
+  });
+  assert(restoreGeneralist.status() === 200 && restoreRegulators.status() === 200, "progress restore failed");
+}
+
 async function withPage(state, fn) {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -464,7 +674,7 @@ async function withPage(state, fn) {
 }
 
 async function main() {
-  assert(knownSteps.has(step), "usage: node .cursor/skills/verify-pirate-radio/drive.mjs all|health|auth|article|read-along|queue");
+  assert(knownSteps.has(step), "usage: node .cursor/skills/verify-pirate-radio/drive.mjs all|health|auth|article|read-along|look|queue");
   const state = loadState();
   assertSeedMatchesMap();
   mkdirSync(state.evidenceDir, { recursive: true });
@@ -478,6 +688,7 @@ async function main() {
   await withPage(state, async (page) => {
     await signIn(page, state, false);
     if (step === "all" || step === "auth") await authChecks(page, state);
+    if (step === "all" || step === "look") await lookChecks(page, state);
     if (step === "all" || step === "article") await articleChecks(page, state);
     if (step === "all" || step === "read-along") await readAlongChecks(page, state);
     if (step === "all" || step === "queue") await queueChecks(page, state);
