@@ -147,7 +147,7 @@ describe("reader page", () => {
     expect(html).toContain('class="button add-fab"');
     expect(html).toContain("add-sheet");
     expect(html).not.toContain('href="/queue"');
-    expect(html).toContain('href="/admin"');
+    expect(html).not.toContain('href="/admin"');
     expect(html).toContain('<a class="brandlink active" href="/" aria-label="Pirate Radio home">');
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
     expect(html).not.toContain('rel="manifest" href="/manifest.webmanifest" crossorigin');
@@ -314,7 +314,7 @@ describe("reader page", () => {
     expect(html).toContain('"title":"What Should Be Done"');
   });
 
-  test("renders an admin page with the admin nav tab active", () => {
+  test("renders an admin page without a header Admin tab", () => {
     const html = renderAdminHtml();
 
     expect(html).toContain("<h1>Admin</h1>");
@@ -323,7 +323,7 @@ describe("reader page", () => {
     expect(html).toContain("/queue.json");
     expect(html).toContain("/admin/propose-adapter");
     expect(html).toContain("Propose adapter PR");
-    expect(html).toContain('<a class="navlink active" href="/admin" aria-current="page">Admin</a>');
+    expect(html).not.toContain('class="navlink');
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
     expect(html).not.toContain("Culture");
   });
@@ -346,7 +346,7 @@ describe("reader page", () => {
     expect(html).toContain("const { audio } = mountMediaPlayer(");
     expect(html).toContain("requestAnimationFrame");
     expect(html).toContain("matchTimedWordsToDom");
-    expect(html).toContain("Back to audio");
+    expect(html).toContain("Resume following");
     expect(html).toContain("<h2>");
     expect(html).toContain(">The</span>");
     expect(html).toContain(">Test</span>");

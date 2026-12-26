@@ -1,4 +1,5 @@
 import { alignmentMatchBrowserSource } from "./alignmentMatch.js";
+import { readAlongScrollBrowserSource } from "./readAlongScroll.js";
 import { addArticleParts } from "./addArticle.js";
 import { libraryCardImageUrl } from "./cardImage.js";
 import { librarySearchClientSource } from "./librarySearch.js";
@@ -81,22 +82,16 @@ const sharedCss = `
   .chrome-note { color: var(--ink-muted); font-size: var(--text-sm); font-weight: 600; }
 
   .account-menu { position: relative; }
-  .account-menu summary { display: flex; align-items: center; gap: var(--space-1); list-style: none; padding: 5px 10px 5px 6px; border: 1px solid var(--rule-soft); border-radius: 999px; background: var(--paper-raised); cursor: pointer; font-weight: 600; font-size: var(--text-sm); }
-  .account-menu summary::-webkit-details-marker { display: none; }
-  .account-menu summary:hover { border-color: var(--rule); }
+  .account-trigger { display: flex; align-items: center; gap: var(--space-1); padding: 5px 10px 5px 6px; border: 1px solid var(--rule-soft); border-radius: 999px; background: var(--paper-raised); color: inherit; cursor: pointer; font: inherit; font-weight: 600; font-size: var(--text-sm); }
+  .account-trigger:hover { border-color: var(--rule); }
   .account-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: var(--text-xs); font-weight: 700; }
   .account-chevron { width: 7px; height: 7px; margin: -3px 2px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
-  .account-menu[open] .account-chevron { margin-top: 3px; transform: rotate(225deg); }
+  .account-trigger[aria-expanded="true"] .account-chevron { margin-top: 3px; transform: rotate(225deg); }
   .account-popover { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; min-width: 190px; padding: 5px; border: 1px solid var(--rule); background: var(--paper-raised); box-shadow: 3px 3px 0 rgba(0, 0, 0, .16); }
+  .account-popover[hidden] { display: none; }
   .account-action { display: block; width: 100%; padding: 9px 11px; border: 0; background: transparent; color: var(--ink); text-align: left; text-decoration: none; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
   .account-action:hover { background: var(--paper-sunken); }
   .account-logout { margin: 0; }
-
-  .topbar { border-bottom: 1px solid var(--rule-soft); background: var(--paper); }
-  .topbar-inner { display: flex; gap: var(--space-4); }
-  .navlink { display: block; padding: 11px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--ink-muted); font-size: var(--text-sm); font-weight: 700; letter-spacing: .02em; text-decoration: none; }
-  .navlink:hover { color: var(--ink); }
-  .navlink.active { color: var(--ink); border-bottom-color: var(--accent); }
 
   .wrap { width: min(1180px, calc(100% - 32px)); max-width: 100%; margin: 0 auto; }
   .hero { padding: var(--space-6) 0 var(--space-4); }
@@ -273,7 +268,7 @@ const sharedCss = `
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
-  #back-to-audio {
+  #resume-following {
     position: fixed;
     right: 16px;
     bottom: 16px;
@@ -287,7 +282,7 @@ const sharedCss = `
     font-weight: 700;
     cursor: pointer;
   }
-  #back-to-audio[hidden] { display: none; }
+  #resume-following[hidden] { display: none; }
 
   .empty { padding: var(--space-5) 0; color: var(--ink-muted); font-size: var(--text-lg); }
   .empty-title { margin: 0; color: var(--ink); font-size: var(--text-xl); font-weight: 800; letter-spacing: -.02em; }
@@ -298,7 +293,6 @@ const sharedCss = `
   .admin-value { font-weight: 600; }
 
   @media (max-width: 760px) {
-    .topbar-inner { gap: var(--space-3); }
     .item { grid-template-columns: 1fr; }
     .item > .thumb { grid-column: 1; grid-row: 1; height: auto; min-height: 0; aspect-ratio: 16 / 10; }
     .item-body { grid-column: 1; grid-row: 2; padding: var(--space-3); }
@@ -321,7 +315,7 @@ const sharedCss = `
   }
 `;
 
-export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: string): string {
+export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: string, isAdmin = Boolean(user?.groups.includes("pirate-radio-admins"))): string {
   const add = addArticleParts();
   return `<!doctype html>
 <html lang="en">
@@ -334,7 +328,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
   <style>${sharedCss}${add.css}</style>
 </head>
 <body>
-  ${renderChrome("library", user, identitySettingsUrl)}
+  ${renderChrome("library", user, identitySettingsUrl, isAdmin)}
   <section class="toolbar wrap" aria-label="Library controls">
     <div class="library-searchrow">
       <div class="library-searchfield" id="library-searchfield">
@@ -772,7 +766,7 @@ export function renderArticleHtml(
   <style>${sharedCss}</style>
 </head>
 <body>
-  ${renderChrome("library", identity.user, identity.identitySettingsUrl)}
+  ${renderChrome("library", identity.user, identity.identitySettingsUrl, Boolean(identity.isAdmin))}
   <article class="article-shell">
     <header class="article-hero">
       <div class="kicker">${escapeHtml(item.sourceName ?? "Pirate Radio")}</div>
@@ -797,7 +791,7 @@ export function renderArticleHtml(
     <section class="body" id="story-body">
       ${blocks.map(renderBlock).join("\n")}
     </section>
-    ${item.hasAlignment && item.alignmentUrl ? `<button type="button" id="back-to-audio" hidden>Back to audio</button>` : ""}
+    ${item.hasAlignment && item.alignmentUrl ? `<button type="button" id="resume-following" hidden>Resume following</button>` : ""}
   </article>
   <script>
     ${renderMediaPlayerClient(identity.user?.id)}
@@ -812,7 +806,7 @@ export function renderArticleHtml(
 </html>`;
 }
 
-export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: string): string {
+export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: string, isAdmin = Boolean(user?.groups.includes("pirate-radio-admins"))): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -823,7 +817,7 @@ export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: st
   <style>${sharedCss}</style>
 </head>
 <body>
-  ${renderChrome("admin", user, identitySettingsUrl)}
+  ${renderChrome("admin", user, identitySettingsUrl, isAdmin)}
   <section class="hero wrap">
     <div class="kicker">Service status</div>
     <h1>Admin</h1>
@@ -898,36 +892,43 @@ export function renderAdminHtml(user?: ApplicationUser, identitySettingsUrl?: st
 
 type ActivePage = "library" | "admin";
 
-function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySettingsUrl?: string): string {
+function renderChrome(activePage: ActivePage, user?: ApplicationUser, identitySettingsUrl?: string, isAdmin = false): string {
   const brandClass = activePage === "library" ? "brandlink active" : "brandlink";
-  const items = !user || user.groups.includes("pirate-radio-admins")
-    ? [{ page: "admin" as const, href: "/admin", label: "Admin" }]
-    : [];
-  const account = user ? `<details class="account-menu" id="account-menu">
-    <summary aria-label="Account menu for ${escapeAttribute(user.username)}"><span class="account-avatar" aria-hidden="true">${escapeHtml(user.username.slice(0, 1).toUpperCase())}</span><span>${escapeHtml(user.username)}</span><span class="account-chevron" aria-hidden="true"></span></summary>
-    <div class="account-popover" role="menu">
+  const adminItem = user && isAdmin
+    ? `<a class="account-action" role="menuitem" href="/admin"${activePage === "admin" ? ` aria-current="page"` : ""}>Admin</a>`
+    : "";
+  const account = user ? `<div class="account-menu" id="account-menu">
+    <button type="button" class="account-trigger" id="account-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu-list" aria-label="Account menu for ${escapeAttribute(user.username)}"><span class="account-avatar" aria-hidden="true">${escapeHtml(user.username.slice(0, 1).toUpperCase())}</span><span>${escapeHtml(user.username)}</span><span class="account-chevron" aria-hidden="true"></span></button>
+    <div class="account-popover" id="account-menu-list" role="menu" hidden>
+      ${adminItem}
       ${identitySettingsUrl ? `<a class="account-action" role="menuitem" href="${escapeAttribute(identitySettingsUrl)}">Edit profile</a>` : ""}
       <form class="account-logout" method="post" action="/auth/logout"><button class="account-action" role="menuitem" type="submit">Log out</button></form>
     </div>
-  </details>` : `<span class="chrome-note">AI-generated audio</span>`;
+  </div>` : `<span class="chrome-note">AI-generated audio</span>`;
   const accountScript = user ? `<script>
     const accountMenu = document.getElementById("account-menu");
+    const accountTrigger = document.getElementById("account-trigger");
+    const accountList = document.getElementById("account-menu-list");
+    function setAccountMenu(open) {
+      accountList.hidden = !open;
+      accountTrigger.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    accountTrigger.addEventListener("click", () => {
+      setAccountMenu(accountList.hidden);
+    });
     document.addEventListener("click", (event) => {
-      if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
+      if (!accountList.hidden && !accountMenu.contains(event.target)) setAccountMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !accountList.hidden) {
+        setAccountMenu(false);
+        accountTrigger.focus();
+      }
     });
   </script>` : "";
-  const links = items
-    .map((item) =>
-      item.page === activePage
-        ? `<a class="navlink active" href="${item.href}" aria-current="page">${item.label}</a>`
-        : `<a class="navlink" href="${item.href}">${item.label}</a>`,
-    )
-    .join("");
-  const nav = links ? `<nav class="topbar" aria-label="Primary"><div class="topbar-inner wrap">${links}</div></nav>` : "";
   return `<header class="masthead">
     <div class="masthead-inner wrap"><a class="${brandClass}" href="/" aria-label="Pirate Radio home"><span class="mark">PR</span><span class="wordmark">Pirate Radio</span></a>${account}</div>
-  </header>
-  ${nav}${accountScript}`;
+  </header>${accountScript}`;
 }
 
 function renderBlock(block: StoryContentBlock): string {
@@ -958,17 +959,17 @@ function renderWords(text: string): string {
 function renderAlignmentScript(alignmentUrl: string): string {
   return `
     ${alignmentMatchBrowserSource}
+    ${readAlongScrollBrowserSource}
     const articleShell = document.querySelector(".article-shell");
-    const backToAudio = document.getElementById("back-to-audio");
-    const playerPanel = document.querySelector(".player-panel");
+    const resumeFollowing = document.getElementById("resume-following");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let alignmentWords = [];
     let domWords = [];
     let timedToDom = [];
     let frame = 0;
     let followAudio = true;
-    let ignoreScroll = false;
-    let lastSentence = "";
+    let programmaticScroll = false;
+    let programmaticTimer = 0;
 
     function collectDomWords() {
       return Array.from(document.querySelectorAll(".article-hero h1 .word, #story-body .word"));
@@ -1015,48 +1016,56 @@ function renderAlignmentScript(alignmentUrl: string): string {
           if (node.dataset.sentence === sentence) node.classList.add("spoken");
         });
       }
-      if (followAudio && sentence !== lastSentence) {
-        lastSentence = sentence || "";
-        scrollActiveSentence(false);
-      } else if (followAudio) {
-        keepActiveSentenceInBand();
-      }
+      if (followAudio) followActiveWord(current[0]);
     }
 
-    function sentenceElement() {
-      return document.querySelector(".word.current")?.closest("h1, h2, h3, p, blockquote, li");
+    function viewportMetrics() {
+      const view = window.visualViewport;
+      return {
+        height: view?.height ?? window.innerHeight,
+        offsetTop: view?.offsetTop ?? 0,
+      };
     }
 
-    function readingBand() {
-      const panelBottom = playerPanel ? playerPanel.getBoundingClientRect().bottom : 0;
-      return { top: panelBottom + 12, bottom: window.innerHeight * 0.72 };
+    function maxScrollY() {
+      const height = viewportMetrics().height;
+      return Math.max(0, document.documentElement.scrollHeight - height);
     }
 
-    function scrollActiveSentence(force) {
-      const sentence = sentenceElement();
-      if (!sentence) return;
-      const band = readingBand();
-      const box = sentence.getBoundingClientRect();
-      if (!force && box.top >= band.top && box.bottom <= band.bottom) return;
-      const nextTop = Math.max(0, window.scrollY + box.top - band.top);
-      if (Math.abs(window.scrollY - nextTop) < 1) return;
-      ignoreScroll = true;
-      window.scrollTo({ top: nextTop, behavior: reduceMotion.matches ? "auto" : "smooth" });
-      window.setTimeout(() => { ignoreScroll = false; }, reduceMotion.matches ? 80 : 800);
+    function markProgrammaticScroll() {
+      programmaticScroll = true;
+      window.clearTimeout(programmaticTimer);
+      programmaticTimer = window.setTimeout(() => {
+        programmaticScroll = false;
+      }, reduceMotion.matches ? 80 : 900);
     }
 
-    function keepActiveSentenceInBand() {
-      const sentence = sentenceElement();
-      if (!sentence) return;
-      const band = readingBand();
-      const box = sentence.getBoundingClientRect();
-      if (box.top < band.top || box.bottom > band.bottom) scrollActiveSentence(true);
+    function followActiveWord(word, force) {
+      if (!word) return;
+      if (programmaticScroll && !force) return;
+      const view = viewportMetrics();
+      const box = word.getBoundingClientRect();
+      const elementCenter = (box.top + box.bottom) / 2 - view.offsetTop;
+      const nextTop = followScrollTarget({
+        elementCenter,
+        viewportHeight: view.height,
+        scrollY: window.scrollY,
+        maxScrollY: maxScrollY(),
+      });
+      if (nextTop === null && !force) return;
+      const target = nextTop === null
+        ? Math.max(0, Math.min(maxScrollY(), window.scrollY + elementCenter - view.height * FOLLOW_TARGET_RATIO))
+        : nextTop;
+      if (Math.abs(window.scrollY - target) < 1) return;
+      markProgrammaticScroll();
+      window.scrollTo({ top: target, behavior: reduceMotion.matches ? "auto" : "smooth" });
     }
 
     function stopTracking() {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       clearReadAlong();
+      if (resumeFollowing) resumeFollowing.hidden = true;
     }
 
     function tick() {
@@ -1072,7 +1081,7 @@ function renderAlignmentScript(alignmentUrl: string): string {
       if (!alignmentWords.length || !domWords.length) return;
       articleShell?.classList.add("read-along");
       followAudio = true;
-      if (backToAudio) backToAudio.hidden = true;
+      if (resumeFollowing) resumeFollowing.hidden = true;
       if (frame) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(tick);
     }
@@ -1080,7 +1089,7 @@ function renderAlignmentScript(alignmentUrl: string): string {
     function pauseFollow() {
       if (audio.paused || audio.ended || !alignmentWords.length) return;
       followAudio = false;
-      if (backToAudio) backToAudio.hidden = false;
+      if (resumeFollowing) resumeFollowing.hidden = false;
     }
 
     fetch(${JSON.stringify(alignmentUrl)}, { cache: "no-store" })
@@ -1099,16 +1108,19 @@ function renderAlignmentScript(alignmentUrl: string): string {
     audio.addEventListener("ended", stopTracking);
     window.addEventListener("wheel", pauseFollow, { passive: true });
     window.addEventListener("touchmove", pauseFollow, { passive: true });
-    window.addEventListener("scroll", () => {
-      if (!ignoreScroll) pauseFollow();
-    }, { passive: true });
-    window.addEventListener("scrollend", () => {
-      ignoreScroll = false;
+    window.addEventListener("keydown", (event) => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) pauseFollow();
     });
-    backToAudio?.addEventListener("click", () => {
+    window.addEventListener("scrollend", () => {
+      programmaticScroll = false;
+    });
+    window.visualViewport?.addEventListener("resize", () => {
+      if (followAudio) followActiveWord(document.querySelector(".word.current"), false);
+    });
+    resumeFollowing?.addEventListener("click", () => {
       followAudio = true;
-      if (backToAudio) backToAudio.hidden = true;
-      scrollActiveSentence(true);
+      if (resumeFollowing) resumeFollowing.hidden = true;
+      followActiveWord(document.querySelector(".word.current"), true);
     });`;
 }
 
