@@ -91,13 +91,43 @@ export function renderMediaPlayerClient(userId?: string): string {
     }
 
     function applyProgressMap(items) {
+      const next = items && typeof items === "object" && !Array.isArray(items) ? items : {};
+      window.__pirateRadioSavedProgress = next;
       progressCache.clear();
       progressMapReady = true;
-      if (!items || typeof items !== "object") return;
-      for (const slug of Object.keys(items)) {
-        const row = items[slug];
+      for (const slug of Object.keys(next)) {
+        const row = next[slug];
         progressCache.set(slug, row ? row.positionSeconds : undefined);
       }
+    }
+
+    function ensureSavedProgressMap() {
+      if (window.__pirateRadioSavedProgress) {
+        applyProgressMap(window.__pirateRadioSavedProgress);
+        return Promise.resolve(window.__pirateRadioSavedProgress);
+      }
+      if (!window.__pirateRadioSavedProgressRequest) {
+        window.__pirateRadioSavedProgressRequest = fetch("/progress", { cache: "no-store" })
+          .then((response) => {
+            if (!response.ok) throw new Error("Could not load progress");
+            return response.json();
+          })
+          .then((payload) => {
+            const items = payload && payload.items && typeof payload.items === "object" && !Array.isArray(payload.items)
+              ? payload.items
+              : {};
+            applyProgressMap(items);
+            return window.__pirateRadioSavedProgress;
+          })
+          .catch((error) => {
+            window.__pirateRadioSavedProgressRequest = undefined;
+            throw error;
+          });
+      }
+      return window.__pirateRadioSavedProgressRequest.then((items) => {
+        applyProgressMap(items || window.__pirateRadioSavedProgress || {});
+        return window.__pirateRadioSavedProgress || {};
+      });
     }
 
     function readSavedProgress(slug) {

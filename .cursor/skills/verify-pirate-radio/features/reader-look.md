@@ -1,10 +1,10 @@
 # Reader look
 
-The signed-in library and article pages use Joe's Reader look: a Continue listening banner, rounded article cards, a persistent listen dock, Inter and Newsreader, and a light or dark theme.
+The signed-in library and article pages use Joe's Reader look: rounded article cards, a persistent listen dock as the single resume surface, Inter and Newsreader, and a light or dark theme.
 
 ## Sub-features
 
-- `look-continue` shows the most recent in-progress seeded article on the library, with time left. Resume starts that article at the saved position.
+- `look-continue` shows the most recent in-progress seeded article on the listen dock, with time left. The library does not also render a Continue listening card. Resume from the dock starts that article at the saved position. Before playback, the dock minutes-left matches saved progress on the library and on the article, including after in-app navigation.
 - `look-cards` draws rounded corners on library article cards. The Add button keeps its current look.
 - `look-dock` keeps one listen dock on the library and the article. Play, pause, and progress work. Opening the dock title opens that article. Library to article to library does not restart the audio.
 - `look-dock-clear` leaves the last library card and the article end reachable above the dock, including with an iOS safe-area inset.
@@ -15,7 +15,7 @@ The signed-in library and article pages use Joe's Reader look: a Continue listen
 ## How to get to it (user POV)
 
 - Sign in and open `/`.
-- Choose Resume on Continue listening, or play from the dock.
+- Play from the listen dock to resume the in-progress article.
 - Open an article, then return to the library, without expecting the audio to restart.
 - Open the account menu labeled `Account menu for demo.reader` and choose the theme control.
 - Play an article and watch the spoken word stay near the center of the visible page.
@@ -28,7 +28,7 @@ Preconditions:
 - The scratch library has the three seed slugs. `regulators-discover-the-data-center` is seeded in progress at 42 of 210 seconds. `return-of-the-generalist-engineer` is seeded complete. `notes-on-shipping-audio` has no progress row.
 - You are on the `localhost` origin from the state file.
 
-- **Continue listening.** Run `npm run verify:drive -- look`. At 412px and 1280px the banner `#continue-listening` names `Regulators Discover the Data Center` and shows time left. Resume starts `#listen-dock` audio at about 42 seconds.
+- **Dock resume.** Run `npm run verify:drive -- look`. At 412px and 1280px `#listen-dock` names `Regulators Discover the Data Center` and shows time left. `#continue-listening` is absent. Resume from the dock play control starts `#listen-dock` audio at about 42 seconds.
 - **Rounded cards.** Each `.item` has a computed `border-radius` of at least 16px.
 - **Dock persist.** Start the dock, open the regulators article, return to the library. `#listen-dock` stays mounted, `audio.paused` stays false, and `currentTime` does not jump back to the start.
 - **Dock controls.** Play, pause, and the progress bar change playback. The dock title link opens `/article/regulators-discover-the-data-center`.
@@ -42,8 +42,9 @@ Preconditions:
 
 ## Gotchas
 
-- Continue listening uses `updatedAt`. Seed writes the generalist completion first and the regulators row second, so regulators is the current in-progress article.
-- A completed article is not Continue listening, even if it is the most recent progress row.
+- Dock resume uses `updatedAt`. Seed writes the generalist completion first and the regulators row second, so regulators is the current in-progress article.
+- A completed article is not the dock resume choice, even if it is the most recent progress row.
+- Before playback, dock minutes-left come from the shared saved-progress map, not from the audio clock at `currentTime` 0.
 - `#article-player` lives inside `#listen-dock`. Existing play, pause, and duration checks still use that id.
 - Card compact players stay on the library. Starting a card player pauses the dock, and starting the dock pauses card players. Persistence proof uses the dock.
 - Same-origin library and article links swap `#reader-page` and keep `#listen-dock`. A full reload still works.

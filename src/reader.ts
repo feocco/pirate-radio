@@ -95,12 +95,6 @@ const sharedCss = `
   .deck { max-width: 62ch; margin-top: var(--space-3); font-size: var(--text-xl); line-height: 1.4; color: var(--ink-muted); }
 
   .library { display: grid; gap: var(--space-4); margin: var(--space-4) auto var(--space-6); }
-  .continue-listening { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: var(--ink); color: var(--paper); }
-  .continue-listening img { width: 84px; height: 64px; object-fit: cover; border-radius: 12px; background: var(--paper-sunken); }
-  .continue-listening small { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; font-weight: 700; margin-bottom: 3px; }
-  .continue-listening b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.25; font-weight: 650; }
-  .continue-listening .continue-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; opacity: .8; }
-  .continue-listening button { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; cursor: pointer; font-size: 18px; }
   .item { display: grid; grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: auto auto; gap: 0; padding: 0; border: 1px solid var(--rule-soft); border-radius: 18px; background: var(--paper-raised); overflow: hidden; }
   .thumb { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 190px; object-fit: cover; background: var(--paper-sunken); border: 0; display: block; }
   .item-body { grid-column: 2; grid-row: 1; min-width: 0; padding: var(--space-4); }
@@ -322,9 +316,6 @@ const sharedCss = `
   .listen-dock .media-player.compact .shk-btn_toggle { grid-column: 3; }
   .listen-dock .media-player.compact .shk-btn_forward { grid-column: 4; }
   @media (min-width: 761px) {
-    .continue-listening { grid-template-columns: 120px minmax(0, 1fr) auto; }
-    .continue-listening img { width: 120px; height: 72px; }
-    .continue-listening b { font-size: 19px; -webkit-line-clamp: 1; }
     .listen-dock { left: 50%; right: auto; width: min(760px, calc(100% - 48px)); transform: translateX(-50%); }
     .listen-dock-row { grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); align-items: center; }
   }
@@ -523,14 +514,14 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
           empty.textContent = "No audio for this source yet.";
         }
         root.append(empty);
-        renderContinueListening();
+        syncLibraryListenDock();
         return;
       }
       const hitBySlug = visible.hits ? new Map(visible.hits.map((hit) => [hit.slug, hit])) : null;
       for (const item of visible.items) {
         renderLibraryItem(item, hitBySlug ? hitBySlug.get(item.slug) : null);
       }
-      renderContinueListening();
+      syncLibraryListenDock();
     }
 
     function renderLibraryItem(item, hit) {
@@ -706,20 +697,23 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     }
 
     async function loadLibrary() {
-      const [libraryResponse, progressResponse] = await Promise.all([
-        fetch("/library.json", { cache: "no-store" }),
-        fetch("/progress", { cache: "no-store" }),
-      ]);
-      if (!libraryResponse.ok || !progressResponse.ok) throw new Error("Could not load library");
+      let libraryResponse;
+      let savedProgress;
+      try {
+        [libraryResponse, savedProgress] = await Promise.all([
+          fetch("/library.json", { cache: "no-store" }),
+          ensureSavedProgressMap(),
+        ]);
+      } catch {
+        throw new Error("Could not load library");
+      }
+      if (!libraryResponse.ok) throw new Error("Could not load library");
       const manifest = await libraryResponse.json();
-      const progress = await progressResponse.json();
       libraryItems = Array.isArray(manifest.items) ? manifest.items : [];
-      const items = progress && progress.items;
-      progressBySlug = items && typeof items === "object" && !Array.isArray(items) ? items : {};
-      applyProgressMap(progressBySlug);
+      progressBySlug = savedProgress;
       searchInput.value = filterState.q;
       renderLibrary();
-      renderContinueListening();
+      syncLibraryListenDock();
       if (filterState.q.trim()) ensureLibraryTexts();
     }
 
@@ -770,40 +764,12 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       }
     }
     document.addEventListener("keydown", onLibraryKeydown);
-    function renderContinueListening() {
-      document.getElementById("continue-listening")?.remove();
+    function syncLibraryListenDock() {
       const choice = continueListeningChoice(libraryItems, progressBySlug);
       if (!choice) {
         if (!window.__pirateRadioDock) syncListenDock(undefined);
         return;
       }
-      const banner = document.createElement("section");
-      banner.id = "continue-listening";
-      banner.className = "continue-listening";
-      const image = document.createElement("img");
-      image.alt = "";
-      const storedSrc = localImageUrl(choice.item.imageUrl);
-      image.src = storedSrc ? (libraryCardImageUrl(storedSrc) || storedSrc) : "";
-      const copy = document.createElement("div");
-      copy.innerHTML = "<small>Continue listening</small><b></b><div class=\\"continue-meta\\"></div>";
-      copy.querySelector("b").textContent = choice.item.title;
-      copy.querySelector(".continue-meta").textContent = choice.minutesLeft + " min left";
-      const resume = document.createElement("button");
-      resume.type = "button";
-      resume.setAttribute("aria-label", "Resume " + choice.item.title);
-      resume.textContent = "▶";
-      banner.append(image, copy, resume);
-      const start = () => {
-        syncListenDock(choice.item, true);
-      };
-      resume.addEventListener("click", start);
-      banner.addEventListener("click", (event) => {
-        if (event.target === resume) return;
-        const href = "/article/" + encodeURIComponent(choice.item.slug);
-        if (window.pirateRadioSwap) window.pirateRadioSwap(href, true);
-        else location.href = href;
-      });
-      root.prepend(banner);
       const live = window.__pirateRadioDock;
       if (live?.track) syncListenDock(live.track, false);
       else syncListenDock(choice.item, false);
@@ -901,10 +867,12 @@ export function renderArticleHtml(
   </div>
   ${renderListenDock()}
   <script id="reader-boot">
-    (function() {
+    (async function() {
     ${renderMediaPlayerClient(identity.user?.id)}
+    ${continueListeningBrowserSource}
     ${listenDockClientSource()}
     const articleTrack = ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(playerItem))};
+    await ensureSavedProgressMap().catch(() => {});
     const dockMount = syncListenDock(articleTrack, false);
     const audio = dockMount.audio;
     ${item.hasAlignment && item.alignmentUrl ? renderAlignmentScript(item.alignmentUrl) : "window.__destroyReaderPage = function() {};"}
@@ -1063,8 +1031,9 @@ function listenDockClientSource(): string {
       document.documentElement.style.setProperty("--dock-measured", measured + "px");
     }
     function dockSavedMinutesLeft(track) {
-      if (typeof progressBySlug === "undefined" || !progressBySlug) return "";
-      const minutes = minutesLeftFromSavedProgress(progressBySlug[track.slug], track.durationSeconds);
+      const items = window.__pirateRadioSavedProgress;
+      if (!items) return "";
+      const minutes = minutesLeftFromSavedProgress(items[track.slug], track.durationSeconds);
       return minutes === undefined ? "" : minutes + " min left";
     }
     function dockMinutesLeft(audio, track) {

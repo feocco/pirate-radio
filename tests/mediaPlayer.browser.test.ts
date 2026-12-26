@@ -410,10 +410,11 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
   });
 
   test("the article page still preloads metadata, saved progress, and alignment without writing", { timeout: 20_000 }, async () => {
-    const { page, errors, hits } = await open("/article/alpha");
+    const { page, requests, errors, hits } = await open("/article/alpha");
     await page.waitForTimeout(QUIET_MS);
     expect(hits("GET", "/audio/alpha.mp3")).toBeGreaterThan(0);
-    expect(hits("GET", "/progress/alpha")).toBe(1);
+    expect(requests.filter((request) => request.method === "GET" && request.path === "/progress").length).toBe(1);
+    expect(hits("GET", "/progress/alpha")).toBe(0);
     expect(hits("GET", "/alignment/alpha.json")).toBe(1);
     expect(hits("PUT", "/progress/")).toBe(0);
     expect(await page.textContent("#article-player .shk-time_now")).toBe("00:20");

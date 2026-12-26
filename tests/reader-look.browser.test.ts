@@ -158,28 +158,24 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
   test.each([
     { width: 412, height: 800 },
     { width: 1280, height: 900 },
-  ])("shows continue listening, rounded cards, and a persistent dock at $width px", async (viewport) => {
+  ])("shows the listen dock resume surface, rounded cards, and a persistent dock at $width px", async (viewport) => {
     const page = await browser.newPage({ viewport, colorScheme: "light" });
     try {
       await page.goto(`${baseUrl}/`);
-      await page.locator("#continue-listening").waitFor();
-      const banner = await page.locator("#continue-listening").innerText();
-      expect(banner.toLowerCase()).toContain("continue listening");
-      expect(banner).toContain(REGULATORS.title);
-      expect(banner).toMatch(/min left/);
       await page.locator("#listen-dock").waitFor();
+      expect(await page.locator("#continue-listening").count()).toBe(0);
       const beforePlay = await page.evaluate(() => ({
-        banner: document.querySelector("#continue-listening .continue-meta")?.textContent ?? "",
         dock: document.getElementById("listen-dock-status")?.textContent ?? "",
+        title: document.getElementById("listen-dock-title")?.textContent ?? "",
         paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
       }));
       expect(beforePlay.paused).toBe(true);
-      expect(beforePlay.banner).toMatch(/^\d+ min left$/);
-      expect(beforePlay.dock).toBe("Resume · " + beforePlay.banner);
+      expect(beforePlay.title).toBe(REGULATORS.title);
+      expect(beforePlay.dock).toMatch(/^Resume · \d+ min left$/);
       const radius = await page.locator(".item").first().evaluate((node) => Number.parseFloat(getComputedStyle(node).borderRadius));
       expect(radius).toBeGreaterThanOrEqual(16);
 
-      await page.locator("#continue-listening button").click();
+      await page.locator("#article-player .shk-btn_toggle").click();
       await page.waitForFunction(() => {
         const audio = (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio;
         return Boolean(audio && !audio.paused && audio.currentTime >= 40);
@@ -246,24 +242,73 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
     }
   }, 30_000);
 
-  test("shows the same time left on the dock and the Continue listening banner before playback", async () => {
+  test("shows saved progress minutes left on the listen dock before playback", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
     try {
       await page.goto(`${baseUrl}/`);
-      await page.locator("#continue-listening").waitFor();
       await page.locator("#listen-dock").waitFor();
       const times = await page.evaluate(() => ({
-        banner: document.querySelector("#continue-listening .continue-meta")?.textContent ?? "",
         dock: document.getElementById("listen-dock-status")?.textContent ?? "",
         paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
-        title: document.querySelector("#continue-listening b")?.textContent ?? "",
         dockTitle: document.getElementById("listen-dock-title")?.textContent ?? "",
+        card: Boolean(document.getElementById("continue-listening")),
       }));
       expect(times.paused).toBe(true);
-      expect(times.title).toBe(REGULATORS.title);
+      expect(times.card).toBe(false);
       expect(times.dockTitle).toBe(REGULATORS.title);
-      expect(times.banner).toMatch(/^\d+ min left$/);
-      expect(times.dock).toBe("Resume · " + times.banner);
+      expect(times.dock).toBe("Resume · 3 min left");
+    } finally {
+      await page.close();
+    }
+  });
+
+  test.each([
+    { width: 412, height: 800 },
+    { width: 1280, height: 900 },
+  ])("never shows the Continue listening card and the listen dock together at $width px", async (viewport) => {
+    const page = await browser.newPage({ viewport, colorScheme: "light" });
+    try {
+      await page.goto(`${baseUrl}/`);
+      await page.locator("#listen-dock").waitFor();
+      const surfaces = await page.evaluate(() => ({
+        card: Boolean(document.getElementById("continue-listening")),
+        dockHidden: document.getElementById("listen-dock")?.hidden ?? true,
+        dock: document.getElementById("listen-dock-status")?.textContent ?? "",
+      }));
+      expect(surfaces.card && !surfaces.dockHidden).toBe(false);
+      expect(surfaces.dockHidden).toBe(false);
+      expect(surfaces.dock).toMatch(/^Resume · \d+ min left$/);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("keeps dock minutes left after in-app navigation from the library to the article", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+    try {
+      await page.goto(`${baseUrl}/`);
+      await page.locator("#listen-dock").waitFor();
+      const library = await page.evaluate(() => ({
+        dock: document.getElementById("listen-dock-status")?.textContent ?? "",
+        paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
+        title: document.getElementById("listen-dock-title")?.textContent ?? "",
+      }));
+      expect(library.paused).toBe(true);
+      expect(library.title).toBe(REGULATORS.title);
+      expect(library.dock).toMatch(/^Resume · \d+ min left$/);
+
+      await page.locator(`.item h2 a[href="/article/${REGULATORS.slug}"]`).click();
+      await page.waitForURL(`${baseUrl}/article/${REGULATORS.slug}`);
+      await page.locator("#listen-dock").waitFor();
+      const article = await page.evaluate(() => ({
+        dock: document.getElementById("listen-dock-status")?.textContent ?? "",
+        paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
+        currentTime: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.currentTime,
+        title: document.getElementById("listen-dock-title")?.textContent ?? "",
+      }));
+      expect(article.paused).toBe(true);
+      expect(article.title).toBe(REGULATORS.title);
+      expect(article.dock).toBe(library.dock);
     } finally {
       await page.close();
     }
