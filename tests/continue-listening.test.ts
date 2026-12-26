@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { continueListeningChoice } from "../src/continueListening.js";
+import { continueListeningChoice, minutesLeftFromSavedProgress } from "../src/continueListening.js";
 
 const items = [
   { slug: "done", title: "Done", durationSeconds: 100 },
@@ -18,6 +18,14 @@ describe("continue listening", () => {
     expect(choice?.item.slug).toBe("newer");
     expect(choice?.minutesLeft).toBe(3);
     expect(choice?.positionSeconds).toBe(42);
+  });
+
+  test("reports the same minutes left from saved progress that the banner uses", () => {
+    expect(minutesLeftFromSavedProgress({
+      positionSeconds: 42,
+      durationSeconds: 210,
+      updatedAt: "2026-12-26T13:00:00.000Z",
+    })).toBe(3);
   });
 
   test("returns nothing when every started article is complete", () => {
