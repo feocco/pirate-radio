@@ -15,7 +15,7 @@ This directory is the maintained source for verifying Pirate Radio. Read this in
 ## Driving conventions
 
 - Start every seeded recipe from the baseline state.
-- Prefer the role and accessible name in the feature file over a CSS-only guess. The ids below are the ones the pages already expose: `#add-open`, `#add-url`, `#add-clipboard`, `#library`, `#library-search`, `#library-filter-open`, `#story-body`, `#article-player`, `#account-menu`, `#account-trigger`, `#resume-following`, `#continue-listening`, `#listen-dock`, `#theme-toggle`.
+- Prefer the role and accessible name in the feature file over a CSS-only guess. The ids below are the ones the pages already expose: `#add-open`, `#add-url`, `#add-clipboard`, `#library`, `#library-search`, `#library-filter-open`, `#story-body`, `#article-player`, `#account-menu`, `#account-trigger`, `#resume-following`, `#listen-dock`, `#theme-toggle`.
 - Treat commands as literal.
 - Browser drives go through `npm run verify:drive -- <step>`. With a recorded stack it only drives. With none, it launches, drives, and cleans up.
 - HTTP checks use `curl` against the state file's `publicUrl`.
@@ -45,7 +45,7 @@ Each feature file starts with an H1 and one paragraph. It then uses these H2 hea
 - [Sign in and library](./auth-and-reader.md) checks the dev sign-in, the session, and the three seeded cards.
 - [Article](./article.md) opens one seeded article, its player, and its saved progress.
 - [Read-along](./read-along.md) plays that article and checks word highlighting, selection, and follow-scroll.
-- [Reader look](./reader-look.md) checks Continue listening, rounded cards, the listen dock, self-hosted fonts, and the theme toggle.
+- [Reader look](./reader-look.md) checks the listen dock resume surface, rounded cards, self-hosted fonts, and the theme toggle.
 - [Alignment backfill](./alignment-backfill.md) checks refresh and library backfill for articles that have audio and no alignment JSON.
 - [Queue](./queue.md) checks the add sheet and the `/queue` redirect on the scratch stack, and conversion through `npm run qa`.
 - [Parser criteria](./parser-criteria.md) runs the First Things fixture through `evaluateCriteria`.

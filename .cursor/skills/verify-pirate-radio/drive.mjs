@@ -483,14 +483,15 @@ async function lookChecks(page, state) {
     });
     assert(reset.status() === 200, `progress reset status ${reset.status()}`);
     await page.goto(`${state.publicUrl}/`, { waitUntil: "domcontentloaded" });
-    await page.locator("#continue-listening").waitFor();
-    const banner = await page.locator("#continue-listening").innerText();
-    assert(/continue listening/i.test(banner), "continue banner label missing");
-    assert(banner.includes(regulators.title), `continue banner title was ${banner}`);
-    assert(/min left/.test(banner), `continue banner missing time left: ${banner}`);
+    await page.locator("#listen-dock").waitFor();
+    assert(await page.locator("#continue-listening").count() === 0, "Continue listening card still rendered");
+    const dockTitle = await page.locator("#listen-dock-title").innerText();
+    const dockStatus = await page.locator("#listen-dock-status").innerText();
+    assert(dockTitle === regulators.title, `dock title was ${dockTitle}`);
+    assert(/min left/.test(dockStatus), `dock missing time left: ${dockStatus}`);
     const radius = await page.locator(".item").first().evaluate((node) => Number.parseFloat(getComputedStyle(node).borderRadius));
     assert(radius >= 16, `card radius ${radius}`);
-    await page.locator("#continue-listening button").click();
+    await page.locator("#article-player .shk-btn_toggle").click();
     await page.waitForFunction(() => {
       const audio = window.__pirateRadioDock?.audio;
       return audio && !audio.paused && audio.currentTime >= 40;

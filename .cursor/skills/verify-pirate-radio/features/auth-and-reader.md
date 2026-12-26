@@ -6,7 +6,7 @@ Sign in creates the `pirate_radio_session` cookie through the local dev issuer, 
 
 - `auth-sign-in` follows `Sign in` through the dev issuer and lands on `/`.
 - `auth-me` shows `demo.reader` as an admin member.
-- `library-seed` shows the three seeded titles. Feed cards use the page image. The custom-text card uses a generated picture when one has been stored, and never a letter tile. Cards have rounded corners. Continue listening is covered in [reader-look.md](./reader-look.md).
+- `library-seed` shows the three seeded titles. Feed cards use the page image. The custom-text card uses a generated picture when one has been stored, and never a letter tile. Cards have rounded corners. Dock resume is covered in [reader-look.md](./reader-look.md).
 - `library-filter` limits the list to `Hyperdimensional`.
 
 ## How to get to it (user POV)
