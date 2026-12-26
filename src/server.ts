@@ -24,6 +24,11 @@ import { HomeAssistantActionListener } from "./haActions.js";
 import type { SubmissionStatus } from "./identity.js";
 import { LIBRARY_CARD_CACHE_CONTROL, libraryCardStem } from "./cardImage.js";
 import { archiveLibraryItem, backfillLibraryDurations, readLibraryManifest } from "./library.js";
+import {
+  libraryTextEtag,
+  libraryTextEtagMatches,
+  readLibraryTextDocument,
+} from "./libraryText.js";
 import { ensureLibraryCard } from "./thumbnails.js";
 import {
   buildArticleFailureNotification,
@@ -771,6 +776,24 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
         200,
         filterVoiceExcludedLibraryManifest(await readLibraryManifest(options.config.libraryDir)),
       );
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/library-text.json") {
+      const document = await readLibraryTextDocument(options.config.libraryDir);
+      const etag = libraryTextEtag(document);
+      const headers = {
+        "content-type": "application/json",
+        "cache-control": "private, max-age=0, must-revalidate",
+        etag,
+      };
+      if (libraryTextEtagMatches(request.headers["if-none-match"], etag)) {
+        response.writeHead(304, headers);
+        response.end();
+        return;
+      }
+      const body = `${JSON.stringify(document)}\n`;
+      response.writeHead(200, { ...headers, "content-length": String(Buffer.byteLength(body)) });
+      response.end(body);
       return;
     }
     if (request.method === "GET" && url.pathname.startsWith("/images/")) {

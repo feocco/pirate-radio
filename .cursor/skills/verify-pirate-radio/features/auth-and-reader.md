@@ -13,7 +13,7 @@ Sign in creates the `pirate_radio_session` cookie through the local dev issuer, 
 
 - Open `/` and choose `Sign in`.
 - Open `/auth/login?returnTo=/` directly.
-- Use the source filter labeled `Filter by source` on the library.
+- Use the `Filters` button on the library, then choose a source.
 - Open the account menu labeled `Account menu for demo.reader`.
 
 ## Driving it with verify-pirate-radio
@@ -26,7 +26,7 @@ Preconditions:
 - **Sign in.** Open `/` and choose `Sign in`. Run `npm run verify:drive -- auth`. The browser lands on `$PUBLIC_URL/` and the library replaces `Loading...`.
 - **Session.** The script checks `GET /auth/me`. Status `200`. `username` is `demo.reader`, `isAdmin` is true, and `groups` includes `pirate-radio-users` and `pirate-radio-admins`. It writes `auth-me.json`.
 - **Seeded cards.** The same run shows headings `The Quiet Return of the Generalist Engineer`, `Regulators Discover the Data Center`, and `Notes on Shipping Software That Reads Itself Aloud`. A card image, when present, is an `img.thumb` whose `src` starts with `/images/`. No card shows a letter tile. `library.png` shows all three.
-- **Filter.** The script sets `Filter by source` to `Hyperdimensional` and requires the generalist heading to stay and the other two titles to leave. It then sets `All sources` and requires all three back.
+- **Filter.** The script opens `Filters`, chooses `Hyperdimensional`, and requires the generalist heading to stay and the other two titles to leave. It then clears the source chip and requires all three back.
 - **Manifest.** `GET /library.json` with the session returns `200` and the same three slugs. The script writes `library.json`.
 
 ## Gotchas
