@@ -27,6 +27,7 @@ export interface PirateRadioConfig {
   sessionLifetimeHours: number;
   cursorApiKey?: string;
   xaiApiKey?: string;
+  ttsBudgetUsd?: number;
 }
 
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadioConfig {
@@ -64,6 +65,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): PirateRadio
     sessionLifetimeHours: Number(env.PIRATE_RADIO_SESSION_HOURS ?? 24),
     cursorApiKey: env.CURSOR_API_KEY?.trim() || undefined,
     xaiApiKey: env.XAI_API_KEY?.trim() || undefined,
+    ttsBudgetUsd: parseTtsBudgetUsd(env.PIRATE_RADIO_TTS_BUDGET_USD),
   };
 }
 
@@ -101,4 +103,17 @@ function parseFeeds(value: string | undefined): ArticleFeedConfig[] | undefined 
     type: feed.type === "pirate-wires" ? "pirate-wires" : "substack",
     url: String(feed.url),
   }));
+}
+
+export const DEFAULT_TTS_BUDGET_USD = 5;
+
+function parseTtsBudgetUsd(value: string | undefined): number {
+  if (value === undefined || value.trim() === "") {
+    return DEFAULT_TTS_BUDGET_USD;
+  }
+  const budget = Number(value);
+  if (!Number.isFinite(budget) || budget <= 0) {
+    throw new Error('PIRATE_RADIO_TTS_BUDGET_USD must be a positive number, got "' + value + '".');
+  }
+  return budget;
 }

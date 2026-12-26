@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { splitSpeechInput } from "./chunk.js";
 import { assertWithinBudget, estimateImageCost } from "./cost.js";
+import { configFromEnv, DEFAULT_TTS_BUDGET_USD } from "../config.js";
 import { wordsFromGraphTimestamps } from "./timestamps.js";
 import type { TimedWord, TtsProvider, TtsRequest, TtsResult } from "./types.js";
 import { noteXaiSucceeded } from "../credits.js";
@@ -36,6 +37,7 @@ export interface XaiTtsProviderOptions {
   language?: string;
   timeoutMs?: number;
   retryDelaysMs?: readonly number[];
+  budgetUsd?: number;
 }
 
 export class XaiTtsProvider implements TtsProvider {
@@ -49,6 +51,7 @@ export class XaiTtsProvider implements TtsProvider {
   private readonly language: string;
   private readonly timeoutMs: number;
   private readonly retryDelaysMs: readonly number[];
+  private readonly budgetUsd: number | undefined;
 
   constructor(options: XaiTtsProviderOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.XAI_API_KEY;
@@ -59,6 +62,7 @@ export class XaiTtsProvider implements TtsProvider {
     this.language = options.language ?? TTS_LANGUAGE;
     this.timeoutMs = options.timeoutMs ?? XAI_TTS_TIMEOUT_MS;
     this.retryDelaysMs = options.retryDelaysMs ?? XAI_TTS_RETRY_DELAYS_MS;
+    this.budgetUsd = options.budgetUsd;
   }
 
   async synthesize(request: TtsRequest): Promise<TtsResult> {
@@ -68,7 +72,11 @@ export class XaiTtsProvider implements TtsProvider {
     }
 
     const input = `${request.title}\n\n${request.text}`;
-    const estimatedCostUsd = assertWithinBudget(input.length, request.allowOverBudget);
+    const estimatedCostUsd = assertWithinBudget(
+      input.length,
+      request.allowOverBudget,
+      this.budgetUsd ?? configFromEnv().ttsBudgetUsd ?? DEFAULT_TTS_BUDGET_USD,
+    );
     const chunks = splitSpeechInput(request.title, request.text);
     const wantTimestamps = Boolean(request.includeTimestamps);
 

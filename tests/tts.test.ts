@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { assertWithinBudget, estimateImageCost, estimateTtsCost } from "../src/tts/cost.js";
+import { configFromEnv } from "../src/config.js";
 import {
   createTtsProvider,
   createXaiImageGenerator,
@@ -33,11 +34,62 @@ describe("xAI TTS cost guard", () => {
     expect(estimateImageCost()).toBe(0.02);
   });
 
-  test("blocks audio generation above one dollar unless explicitly allowed", () => {
-    expect(() => assertWithinBudget(70_000, false)).toThrow(
-      "Estimated xAI TTS cost $1.05 exceeds the $1.00 budget",
+  test("blocks audio generation above the budget unless explicitly allowed", () => {
+    expect(() => assertWithinBudget(70_000, false, 1)).toThrow(
+      "Estimated xAI TTS cost $1.05 exceeds the $1.00 budget (PIRATE_RADIO_TTS_BUDGET_USD)",
     );
-    expect(() => assertWithinBudget(70_000, true)).not.toThrow();
+    expect(() => assertWithinBudget(70_000, true, 1)).not.toThrow();
+  });
+
+  test("lets a 91k-character article through the default budget", () => {
+    const budget = configFromEnv({}).ttsBudgetUsd!;
+    expect(budget).toBe(5);
+    expect(assertWithinBudget(91_000, false, budget)).toBeCloseTo(1.365);
+  });
+
+  test("still blocks an article above the default budget", () => {
+    expect(() => assertWithinBudget(400_000, false, configFromEnv({}).ttsBudgetUsd!)).toThrow(
+      "Estimated xAI TTS cost $6.00 exceeds the $5.00 budget (PIRATE_RADIO_TTS_BUDGET_USD)",
+    );
+  });
+});
+
+describe("xAI TTS budget setting", () => {
+  test("reads PIRATE_RADIO_TTS_BUDGET_USD and defaults to 5", () => {
+    expect(configFromEnv({}).ttsBudgetUsd!).toBe(5);
+    expect(configFromEnv({ PIRATE_RADIO_TTS_BUDGET_USD: "" }).ttsBudgetUsd).toBe(5);
+    expect(configFromEnv({ PIRATE_RADIO_TTS_BUDGET_USD: "2.5" }).ttsBudgetUsd).toBe(2.5);
+  });
+
+  test.each(["abc", "0", "-1", "Infinity"])("rejects invalid budget %s", (value) => {
+    expect(() => configFromEnv({ PIRATE_RADIO_TTS_BUDGET_USD: value })).toThrow(
+      "PIRATE_RADIO_TTS_BUDGET_USD must be a positive number",
+    );
+  });
+
+  test("applies the configured budget in the xAI provider", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "pirate-xai-tts-"));
+    const previous = process.env.PIRATE_RADIO_TTS_BUDGET_USD;
+    process.env.PIRATE_RADIO_TTS_BUDGET_USD = "1";
+    try {
+      const provider = new XaiTtsProvider({
+        apiKey: "test-key",
+        fetchImpl: async () => {
+          throw new Error("TTS request should not be sent over budget");
+        },
+      });
+      await expect(
+        provider.synthesize({
+          title: "Long",
+          text: "a".repeat(91_000),
+          outputPath: join(tempDir, "long.mp3"),
+          allowOverBudget: false,
+        }),
+      ).rejects.toThrow("exceeds the $1.00 budget (PIRATE_RADIO_TTS_BUDGET_USD)");
+    } finally {
+      if (previous === undefined) delete process.env.PIRATE_RADIO_TTS_BUDGET_USD;
+      else process.env.PIRATE_RADIO_TTS_BUDGET_USD = previous;
+    }
   });
 });
 
