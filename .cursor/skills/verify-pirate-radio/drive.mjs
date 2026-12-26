@@ -102,8 +102,11 @@ async function authChecks(page, state) {
   assert(me.username === "demo.reader", "username was not demo.reader");
   assert(me.isAdmin === true, "demo.reader was not admin");
   assert(me.groups?.includes("pirate-radio-users") && me.groups?.includes("pirate-radio-admins"), "groups missing member or admin");
-  await page.locator("#account-menu summary").waitFor();
-  await page.getByRole("link", { name: "Admin" }).waitFor();
+  await page.locator("#account-trigger").waitFor();
+  assert(await page.getByRole("link", { name: "Admin" }).count() === 0, "Admin is still a header link");
+  await page.locator("#account-trigger").click();
+  await page.getByRole("menuitem", { name: "Admin" }).waitFor();
+  await page.keyboard.press("Escape");
   for (const article of expectedArticles) {
     await page.getByRole("heading", { name: article.title }).waitFor();
   }
@@ -258,7 +261,7 @@ async function readAlongChecks(page, state) {
   const idleTitle = await wordOpacity(page, ".article-hero h1 .word");
   const idleBody = await wordOpacity(page, "#story-body p .word");
   assert(idleTitle === 1 && idleBody === 1, `idle opacity title=${idleTitle} body=${idleBody}`);
-  assert(await page.locator("#back-to-audio").count() === 0 || await page.locator("#back-to-audio").isHidden(), "Back to audio visible while idle");
+  assert(await page.locator("#resume-following").count() === 0 || await page.locator("#resume-following").isHidden(), "Resume following visible while idle");
 
   const neighbor = page.locator("#story-body p .word").nth(3);
   const beforeBox = await neighbor.evaluate((node) => ({ x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }));
@@ -325,32 +328,29 @@ async function readAlongChecks(page, state) {
   const timeAfterClick = await playerSeconds(page);
   assert(Math.abs(timeAfterClick - timeBeforeClick) < 1.1, "clicking a word sought the audio");
 
-  const lateStamp = alignment.words[alignment.words.length - 8] ?? bodyStamp;
-  await seekAndPlay(page, lateStamp.start + 0.01);
+  const midStamp = alignment.words[Math.floor(alignment.words.length / 2)] ?? bodyStamp;
+  await seekAndPlay(page, midStamp.start + 0.01);
   await page.waitForFunction(() => document.querySelector(".word.current"), null, { timeout: 5000 });
   await page.waitForFunction(() => {
-    const panel = document.querySelector(".player-panel");
     const current = document.querySelector(".word.current");
-    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
-    if (!panel || !sentence) return false;
-    const top = sentence.getBoundingClientRect().top;
-    return top >= panel.getBoundingClientRect().bottom - 2 && top < window.innerHeight * 0.75;
+    if (!current) return false;
+    const box = current.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const center = (box.top + box.bottom) / 2;
+    return center >= height * 0.3 && center <= height * 0.7;
   }, null, { timeout: 5000 });
   const band = await page.evaluate(() => {
-    const panel = document.querySelector(".player-panel");
     const current = document.querySelector(".word.current");
-    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
-    if (!panel || !sentence) return undefined;
-    const panelBox = panel.getBoundingClientRect();
-    const sentenceBox = sentence.getBoundingClientRect();
-    return { panelBottom: panelBox.bottom, sentenceTop: sentenceBox.top, sentenceBottom: sentenceBox.bottom, view: window.innerHeight };
+    if (!current) return undefined;
+    const box = current.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    return { wordTop: box.top, wordBottom: box.bottom, wordCenter: (box.top + box.bottom) / 2, view: height };
   });
-  assert(band, "active sentence missing for follow-scroll");
-  assert(band.sentenceTop >= band.panelBottom - 2, "active sentence hid under the player");
-  assert(band.sentenceTop < band.view * 0.75, "active sentence not in the reading band");
+  assert(band, "active word missing for follow-scroll");
+  assert(band.wordCenter >= band.view * 0.3 && band.wordCenter <= band.view * 0.7, "active word not in the middle band");
 
   await page.mouse.wheel(0, 480);
-  await page.locator("#back-to-audio").waitFor({ state: "visible", timeout: 5000 });
+  await page.locator("#resume-following").waitFor({ state: "visible", timeout: 5000 });
   await page.waitForFunction(() => {
     const first = window.scrollY;
     return new Promise((resolve) => {
@@ -362,24 +362,25 @@ async function readAlongChecks(page, state) {
   const scrollHeld = await page.evaluate(() => window.scrollY);
   assert(Math.abs(scrollHeld - scrollAfterManual) < 8, "auto-scroll continued after a manual scroll");
 
-  await page.locator("#back-to-audio").click();
-  await page.locator("#back-to-audio").waitFor({ state: "hidden", timeout: 5000 });
+  await page.locator("#resume-following").click();
+  await page.locator("#resume-following").waitFor({ state: "hidden", timeout: 5000 });
   await page.waitForFunction(() => {
-    const panel = document.querySelector(".player-panel");
     const current = document.querySelector(".word.current");
-    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
-    if (!panel || !sentence) return false;
-    return sentence.getBoundingClientRect().top >= panel.getBoundingClientRect().bottom - 2;
+    if (!current) return false;
+    const box = current.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const center = (box.top + box.bottom) / 2;
+    return center >= height * 0.3 && center <= height * 0.7;
   }, null, { timeout: 5000 });
   const bandAfterBack = await page.evaluate(() => {
-    const panel = document.querySelector(".player-panel");
     const current = document.querySelector(".word.current");
-    const sentence = current?.closest("h1, h2, h3, p, blockquote, li");
-    if (!panel || !sentence) return undefined;
-    return { panelBottom: panel.getBoundingClientRect().bottom, sentenceTop: sentence.getBoundingClientRect().top };
+    if (!current) return undefined;
+    const box = current.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    return { wordCenter: (box.top + box.bottom) / 2, view: height };
   });
-  assert(bandAfterBack, "active sentence missing after Back to audio");
-  assert(bandAfterBack.sentenceTop >= bandAfterBack.panelBottom - 2, "Back to audio left the sentence under the player");
+  assert(bandAfterBack, "active word missing after Resume following");
+  assert(bandAfterBack.wordCenter >= bandAfterBack.view * 0.3 && bandAfterBack.wordCenter <= bandAfterBack.view * 0.7, "Resume following left the word outside the middle band");
 
   await page.emulateMedia({ colorScheme: "light" });
   await page.screenshot({ path: path.join(state.evidenceDir, "read-along-light.png"), fullPage: true });
