@@ -167,6 +167,15 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
       expect(banner.toLowerCase()).toContain("continue listening");
       expect(banner).toContain(REGULATORS.title);
       expect(banner).toMatch(/min left/);
+      await page.locator("#listen-dock").waitFor();
+      const beforePlay = await page.evaluate(() => ({
+        banner: document.querySelector("#continue-listening .continue-meta")?.textContent ?? "",
+        dock: document.getElementById("listen-dock-status")?.textContent ?? "",
+        paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
+      }));
+      expect(beforePlay.paused).toBe(true);
+      expect(beforePlay.banner).toMatch(/^\d+ min left$/);
+      expect(beforePlay.dock).toBe("Resume · " + beforePlay.banner);
       const radius = await page.locator(".item").first().evaluate((node) => Number.parseFloat(getComputedStyle(node).borderRadius));
       expect(radius).toBeGreaterThanOrEqual(16);
 
@@ -236,6 +245,29 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
       await page.close();
     }
   }, 30_000);
+
+  test("shows the same time left on the dock and the Continue listening banner before playback", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+    try {
+      await page.goto(`${baseUrl}/`);
+      await page.locator("#continue-listening").waitFor();
+      await page.locator("#listen-dock").waitFor();
+      const times = await page.evaluate(() => ({
+        banner: document.querySelector("#continue-listening .continue-meta")?.textContent ?? "",
+        dock: document.getElementById("listen-dock-status")?.textContent ?? "",
+        paused: (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio.paused,
+        title: document.querySelector("#continue-listening b")?.textContent ?? "",
+        dockTitle: document.getElementById("listen-dock-title")?.textContent ?? "",
+      }));
+      expect(times.paused).toBe(true);
+      expect(times.title).toBe(REGULATORS.title);
+      expect(times.dockTitle).toBe(REGULATORS.title);
+      expect(times.banner).toMatch(/^\d+ min left$/);
+      expect(times.dock).toBe("Resume · " + times.banner);
+    } finally {
+      await page.close();
+    }
+  });
 
   test("keeps the article end and spoken line clear of the dock, including a safe-area inset", async () => {
     const page = await browser.newPage({ viewport: { width: 412, height: 640 }, colorScheme: "light" });
