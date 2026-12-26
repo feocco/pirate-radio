@@ -903,18 +903,9 @@ export function renderArticleHtml(
   <script id="reader-boot">
     (function() {
     ${renderMediaPlayerClient(identity.user?.id)}
-    ${continueListeningBrowserSource}
-    let progressBySlug = {};
     ${listenDockClientSource()}
     const articleTrack = ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(playerItem))};
     const dockMount = syncListenDock(articleTrack, false);
-    fetch("/progress/" + encodeURIComponent(articleTrack.slug), { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((progress) => {
-        if (progress) progressBySlug[articleTrack.slug] = progress;
-        if (dockMount.audio) paintDockStatus(articleTrack, dockMount.audio);
-      })
-      .catch(() => {});
     const audio = dockMount.audio;
     ${item.hasAlignment && item.alignmentUrl ? renderAlignmentScript(item.alignmentUrl) : "window.__destroyReaderPage = function() {};"}
     })();
