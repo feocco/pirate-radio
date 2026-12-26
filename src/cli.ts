@@ -49,7 +49,7 @@ program
   .command("speak")
   .argument("<json-or-url>", "Story JSON file or supported article URL")
   .option("--provider <provider>", "TTS provider", DEFAULT_TTS_PROVIDER)
-  .option("--allow-over-budget", "Allow audio generation over the $1 estimate", false)
+  .option("--allow-over-budget", "Allow audio generation over the PIRATE_RADIO_TTS_BUDGET_USD estimate (default $5)", false)
   .description("Generate audio from extracted story JSON or from a story URL.")
   .action(async (input: string, options: { provider: string; allowOverBudget: boolean }) => {
     const story = await loadStory(input);
@@ -71,7 +71,7 @@ program
   .command("read")
   .argument("<url>", "Article URL")
   .option("--provider <provider>", "TTS provider", DEFAULT_TTS_PROVIDER)
-  .option("--allow-over-budget", "Allow audio generation over the $1 estimate", false)
+  .option("--allow-over-budget", "Allow audio generation over the PIRATE_RADIO_TTS_BUDGET_USD estimate (default $5)", false)
   .option("--first-sentence <text>", "Inclusive first sentence for unsupported hosts")
   .option("--last-sentence <text>", "Inclusive last sentence for unsupported hosts")
   .description("Extract a story and generate audio in one command.")

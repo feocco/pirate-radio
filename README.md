@@ -176,7 +176,9 @@ xAI defaults:
 - Format: `mp3`
 
 The CLI estimates xAI TTS cost at `$15 / 1M characters` and refuses to
-generate audio above `$1` unless `--allow-over-budget` is passed.
+generate audio above the per-article budget unless `--allow-over-budget` is
+passed. The budget defaults to `$5` and is set with
+`PIRATE_RADIO_TTS_BUDGET_USD`, which must be a positive number.
 
 ## Providers
 
