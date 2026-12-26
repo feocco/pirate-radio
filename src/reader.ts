@@ -903,9 +903,18 @@ export function renderArticleHtml(
   <script id="reader-boot">
     (function() {
     ${renderMediaPlayerClient(identity.user?.id)}
+    ${continueListeningBrowserSource}
+    let progressBySlug = {};
     ${listenDockClientSource()}
     const articleTrack = ${serializeMediaPlayerTrackForScript(mediaPlayerTrack(playerItem))};
     const dockMount = syncListenDock(articleTrack, false);
+    fetch("/progress/" + encodeURIComponent(articleTrack.slug), { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((progress) => {
+        if (progress) progressBySlug[articleTrack.slug] = progress;
+        if (dockMount.audio) paintDockStatus(articleTrack, dockMount.audio);
+      })
+      .catch(() => {});
     const audio = dockMount.audio;
     ${item.hasAlignment && item.alignmentUrl ? renderAlignmentScript(item.alignmentUrl) : "window.__destroyReaderPage = function() {};"}
     })();
@@ -1062,7 +1071,18 @@ function listenDockClientSource(): string {
       const measured = dock && !dock.hidden ? Math.ceil(dock.getBoundingClientRect().height) + 12 : 0;
       document.documentElement.style.setProperty("--dock-measured", measured + "px");
     }
+    function dockSavedMinutesLeft(track) {
+      if (typeof progressBySlug === "undefined" || !progressBySlug) return "";
+      const minutes = minutesLeftFromSavedProgress(progressBySlug[track.slug], track.durationSeconds);
+      return minutes === undefined ? "" : minutes + " min left";
+    }
     function dockMinutesLeft(audio, track) {
+      const heardPlayback = Boolean(window.__pirateRadioDock?.played);
+      const restored = Boolean(audio && audio.currentTime > 0);
+      if (!heardPlayback || !restored) {
+        const saved = dockSavedMinutesLeft(track);
+        if (saved) return saved;
+      }
       const duration = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : track.durationSeconds;
       if (!duration) return "";
       const left = Math.max(0, duration - (audio?.currentTime || 0));
@@ -1089,10 +1109,15 @@ function listenDockClientSource(): string {
         if (current?.mounted) current.mounted.destroy();
         host.textContent = "";
         const mounted = mountMediaPlayer(host, track, document.getElementById("story-body") ? "dock" : "library");
-        window.__pirateRadioDock = { slug: track.slug, mounted, audio: mounted.audio, track };
-        mounted.audio.addEventListener("play", () => paintDockStatus(track, mounted.audio));
+        window.__pirateRadioDock = { slug: track.slug, mounted, audio: mounted.audio, track, played: false };
+        mounted.audio.addEventListener("play", () => {
+          if (window.__pirateRadioDock) window.__pirateRadioDock.played = true;
+          paintDockStatus(track, mounted.audio);
+        });
         mounted.audio.addEventListener("pause", () => paintDockStatus(track, mounted.audio));
         mounted.audio.addEventListener("timeupdate", () => paintDockStatus(track, mounted.audio));
+        mounted.audio.addEventListener("seeked", () => paintDockStatus(track, mounted.audio));
+        mounted.audio.addEventListener("loadedmetadata", () => paintDockStatus(track, mounted.audio));
       }
       const state = window.__pirateRadioDock;
       dock.hidden = false;

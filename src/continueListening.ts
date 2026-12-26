@@ -20,6 +20,18 @@ export interface ContinueListeningChoice<T extends ContinueItem> {
   minutesLeft: number;
 }
 
+export function minutesLeftFromSavedProgress(
+  progress: ContinueProgress | undefined,
+  fallbackDurationSeconds?: number,
+): number | undefined {
+  if (!progress || progress.completedAt) return undefined;
+  const durationSeconds = progress.durationSeconds ?? fallbackDurationSeconds;
+  if (!durationSeconds || durationSeconds <= 0 || progress.positionSeconds <= 0) return undefined;
+  if (progress.positionSeconds / durationSeconds >= 0.95) return undefined;
+  const secondsLeft = Math.max(0, durationSeconds - progress.positionSeconds);
+  return Math.max(1, Math.round(secondsLeft / 60));
+}
+
 export function continueListeningChoice<T extends ContinueItem>(
   items: T[],
   progressBySlug: Record<string, ContinueProgress | undefined>,
@@ -28,10 +40,10 @@ export function continueListeningChoice<T extends ContinueItem>(
   let bestUpdated = "";
   for (const item of items) {
     const progress = progressBySlug[item.slug];
-    if (!progress || progress.completedAt) continue;
+    const minutesLeft = minutesLeftFromSavedProgress(progress, item.durationSeconds);
+    if (!progress || minutesLeft === undefined) continue;
     const durationSeconds = progress.durationSeconds ?? item.durationSeconds;
-    if (!durationSeconds || durationSeconds <= 0 || progress.positionSeconds <= 0) continue;
-    if (progress.positionSeconds / durationSeconds >= 0.95) continue;
+    if (!durationSeconds) continue;
     if (best && progress.updatedAt <= bestUpdated) continue;
     const secondsLeft = Math.max(0, durationSeconds - progress.positionSeconds);
     best = {
@@ -39,7 +51,7 @@ export function continueListeningChoice<T extends ContinueItem>(
       positionSeconds: progress.positionSeconds,
       durationSeconds,
       secondsLeft,
-      minutesLeft: Math.max(1, Math.round(secondsLeft / 60)),
+      minutesLeft,
     };
     bestUpdated = progress.updatedAt;
   }
@@ -47,15 +59,23 @@ export function continueListeningChoice<T extends ContinueItem>(
 }
 
 export const continueListeningBrowserSource = `
+function minutesLeftFromSavedProgress(progress, fallbackDurationSeconds) {
+  if (!progress || progress.completedAt) return undefined;
+  const durationSeconds = progress.durationSeconds ?? fallbackDurationSeconds;
+  if (!durationSeconds || durationSeconds <= 0 || progress.positionSeconds <= 0) return undefined;
+  if (progress.positionSeconds / durationSeconds >= 0.95) return undefined;
+  const secondsLeft = Math.max(0, durationSeconds - progress.positionSeconds);
+  return Math.max(1, Math.round(secondsLeft / 60));
+}
 function continueListeningChoice(items, progressBySlug) {
   let best = null;
   let bestUpdated = "";
   for (const item of items) {
     const progress = progressBySlug[item.slug];
-    if (!progress || progress.completedAt) continue;
+    const minutesLeft = minutesLeftFromSavedProgress(progress, item.durationSeconds);
+    if (!progress || minutesLeft === undefined) continue;
     const durationSeconds = progress.durationSeconds ?? item.durationSeconds;
-    if (!durationSeconds || durationSeconds <= 0 || progress.positionSeconds <= 0) continue;
-    if (progress.positionSeconds / durationSeconds >= 0.95) continue;
+    if (!durationSeconds) continue;
     if (best && progress.updatedAt <= bestUpdated) continue;
     const secondsLeft = Math.max(0, durationSeconds - progress.positionSeconds);
     best = {
@@ -63,7 +83,7 @@ function continueListeningChoice(items, progressBySlug) {
       positionSeconds: progress.positionSeconds,
       durationSeconds,
       secondsLeft,
-      minutesLeft: Math.max(1, Math.round(secondsLeft / 60)),
+      minutesLeft,
     };
     bestUpdated = progress.updatedAt;
   }
