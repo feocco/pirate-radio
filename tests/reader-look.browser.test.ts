@@ -410,4 +410,79 @@ describe.skipIf(!existsSync(chromium.executablePath()))("reader look in Chromium
       await page.close();
     }
   });
+
+  test.each([
+    { width: 768, height: 900 },
+    { width: 900, height: 900 },
+    { width: 1024, height: 900 },
+    { width: 1280, height: 900 },
+    { width: 1440, height: 900 },
+    { width: 412, height: 800 },
+  ])("keeps the playing article dock time and scrubber readable at $width px", async (viewport) => {
+    const page = await browser.newPage({ viewport, colorScheme: "light" });
+    try {
+      await page.goto(`${baseUrl}/article/${REGULATORS.slug}`);
+      await page.locator("#listen-dock").waitFor();
+      await page.locator("#article-player .shk-btn_toggle").click();
+      await page.waitForFunction(() => {
+        const audio = (window as unknown as { __pirateRadioDock?: { audio: HTMLAudioElement } }).__pirateRadioDock?.audio;
+        return Boolean(audio && !audio.paused && audio.currentTime > 0);
+      }, null, { timeout: 10000 });
+      const layout = await page.evaluate(() => {
+        const dock = document.getElementById("listen-dock");
+        const time = document.querySelector("#article-player .shk-time");
+        const now = document.querySelector("#article-player .shk-time_now");
+        const duration = document.querySelector("#article-player .shk-time_duration");
+        const bar = document.querySelector("#article-player .shk-bar");
+        if (!dock || !time || !now || !duration || !bar) return null;
+        const dockBox = dock.getBoundingClientRect();
+        const barBox = bar.getBoundingClientRect();
+        const readout = [now, duration].map((node) => {
+          const box = node.getBoundingClientRect();
+          const host = node.clientHeight > 0 ? node : time;
+          const hostBox = (box.height > 0 ? node : time).getBoundingClientRect();
+          const points = [
+            [hostBox.left + 1, hostBox.top + 1],
+            [hostBox.right - 1, hostBox.top + 1],
+            [hostBox.left + hostBox.width / 2, hostBox.top + hostBox.height / 2],
+            [hostBox.left + 1, hostBox.bottom - 1],
+            [hostBox.right - 1, hostBox.bottom - 1],
+          ];
+          const covered = points.some(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return !hit || !(host === hit || host.contains(hit) || time.contains(hit));
+          });
+          return {
+            text: node.textContent ?? "",
+            inside: hostBox.top >= dockBox.top - 0.5
+              && hostBox.bottom <= dockBox.bottom + 0.5
+              && hostBox.left >= dockBox.left - 0.5
+              && hostBox.right <= dockBox.right + 0.5,
+            clipped: host.scrollHeight > host.clientHeight,
+            covered,
+            scrollHeight: host.scrollHeight,
+            clientHeight: host.clientHeight,
+          };
+        });
+        return {
+          text: `${now.textContent ?? ""} / ${duration.textContent ?? ""}`,
+          inside: readout.every((part) => part.inside),
+          clipped: readout.some((part) => part.clipped),
+          covered: readout.some((part) => part.covered),
+          barShare: barBox.width / dockBox.width,
+          readout,
+        };
+      });
+      expect(layout, `${viewport.width}px dock layout`).toBeTruthy();
+      expect(layout?.text, `${viewport.width}px time readout`).toMatch(/\d:\d{2}/);
+      expect(layout?.inside, `${viewport.width}px time inside dock ${JSON.stringify(layout)}`).toBe(true);
+      expect(layout?.clipped, `${viewport.width}px time clipped ${JSON.stringify(layout)}`).toBe(false);
+      expect(layout?.covered, `${viewport.width}px time covered ${JSON.stringify(layout)}`).toBe(false);
+      if (viewport.width >= 768) {
+        expect(layout?.barShare, `${viewport.width}px scrubber share of dock`).toBeGreaterThanOrEqual(0.5);
+      }
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
 });

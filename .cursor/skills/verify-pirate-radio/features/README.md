@@ -45,7 +45,7 @@ Each feature file starts with an H1 and one paragraph. It then uses these H2 hea
 - [Sign in and library](./auth-and-reader.md) checks the dev sign-in, the session, and the three seeded cards.
 - [Article](./article.md) opens one seeded article, its player, and its saved progress.
 - [Read-along](./read-along.md) plays that article and checks word highlighting, selection, and follow-scroll.
-- [Reader look](./reader-look.md) checks the listen dock resume surface, rounded cards, self-hosted fonts, and the theme toggle.
+- [Reader look](./reader-look.md) checks the listen dock resume surface, the playing article dock layout at desktop and phone widths, rounded cards, self-hosted fonts, and the theme toggle.
 - [Alignment backfill](./alignment-backfill.md) checks refresh and library backfill for articles that have audio and no alignment JSON.
 - [Queue](./queue.md) checks the add sheet and the `/queue` redirect on the scratch stack, and conversion through `npm run qa`.
 - [Parser criteria](./parser-criteria.md) runs the First Things fixture through `evaluateCriteria`.
