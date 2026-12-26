@@ -44,9 +44,11 @@ later backward seeks.
 
 ## Shared data
 
-`GET /library.json`, `/article/<slug>`, `/audio/*`, `/images/*`,
+`GET /library.json`, `GET /library-text.json`, `/article/<slug>`, `/audio/*`, `/images/*`,
 `/alignment/*`, and `/vendor/shikwasa/*` expose the shared library and player
-assets to authenticated members. Article HTML
+assets to authenticated members. `GET /library.json` has no article text.
+`GET /library-text.json` returns each visible slug mapped to plain text, with
+an ETag keyed to the current library so a matching `If-None-Match` returns 304. Article HTML
 adds the first successful human submitter and the current usernames of every
 completed user. Library items include an optional `author`; the UI displays it
 when known and omits the byline otherwise. Existing/automated items have no

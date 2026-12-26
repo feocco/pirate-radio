@@ -151,13 +151,17 @@ describe.skipIf(!existsSync(chromium.executablePath()))("library unread filter",
       await page.goto(`${baseUrl}/`);
       await expect.poll(() => linkTitles(page)).toEqual(["Delta", "Charlie", "Bravo", "Alpha"]);
       expect(await markedUnread(page)).toEqual(["Charlie"]);
-      expect(await page.locator('#reading-filter option[value="unread"]').textContent()).toBe("Unread 1");
+      await page.locator("#library-filter-open").click();
+      expect(await page.locator('#library-filter-panel [data-unread="1"]').textContent()).toContain("Unread 1");
+      await page.keyboard.press("Escape");
       const toolbar = await page.locator(".toolbar").boundingBox();
       const add = await page.locator("#add-open").boundingBox();
       expect(toolbar && add && toolbar.y + toolbar.height <= add.y).toBe(true);
       await shot("all");
 
-      await page.selectOption("#reading-filter", "unread");
+      await page.locator("#library-filter-open").click();
+      await page.locator('#library-filter-panel [data-unread="1"]').click();
+      await page.locator("#library-filter-panel [data-close].primary").click();
       await expect.poll(() => linkTitles(page)).toEqual(["Charlie"]);
       expect(new URL(page.url()).searchParams.get("unread")).toBe("1");
       expect(await page.evaluate(() => Object.keys(localStorage).some((key) => key.includes("unread")))).toBe(false);
@@ -167,15 +171,18 @@ describe.skipIf(!existsSync(chromium.executablePath()))("library unread filter",
       await expect.poll(() => linkTitles(page)).toEqual(["Charlie"]);
       expect(new URL(page.url()).searchParams.get("unread")).toBe("1");
 
-      await page.selectOption("#source-filter", "Fixture");
+      await page.locator("#library-filter-open").click();
+      await page.locator('#library-filter-panel [data-source="Fixture"]').click();
+      await page.locator("#library-filter-panel [data-close].primary").click();
       await expect.poll(() => linkTitles(page)).toEqual([]);
       expect(await page.locator(".empty").textContent()).toBe("No unread articles for this source.");
-      expect(await page.locator('#reading-filter option[value="unread"]').textContent()).toBe("Unread 0");
-
-      await page.selectOption("#source-filter", "");
+      await page.locator("#library-filter-open").click();
+      expect(await page.locator('#library-filter-panel [data-unread="1"]').textContent()).toContain("Unread 0");
+      await page.locator('#library-filter-panel [data-source=""]').click();
+      await page.locator("#library-filter-panel [data-close].primary").click();
       await expect.poll(() => linkTitles(page)).toEqual(["Charlie"]);
 
-      await page.selectOption("#reading-filter", "");
+      await page.locator('.library-chip[data-clear="unread"]').click();
       await expect.poll(() => linkTitles(page)).toEqual(["Delta", "Charlie", "Bravo", "Alpha"]);
       expect(new URL(page.url()).searchParams.has("unread")).toBe(false);
 
@@ -189,7 +196,9 @@ describe.skipIf(!existsSync(chromium.executablePath()))("library unread filter",
       expect(await page.locator(".empty-note").textContent()).toBe("Every article has been started.");
       await shot("empty");
 
-      await page.selectOption("#reading-filter", "");
+      await page.locator("#library-filter-open").click();
+      await page.locator('#library-filter-panel [data-unread="0"]').click();
+      await page.locator("#library-filter-panel [data-close].primary").click();
       await expect.poll(() => linkTitles(page)).toEqual(["Delta", "Charlie", "Bravo", "Alpha"]);
       expect(await markedUnread(page)).toEqual([]);
       expect(errors).toEqual([]);

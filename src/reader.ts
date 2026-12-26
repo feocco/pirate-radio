@@ -1,6 +1,7 @@
 import { alignmentMatchBrowserSource } from "./alignmentMatch.js";
 import { addArticleParts } from "./addArticle.js";
 import { libraryCardImageUrl } from "./cardImage.js";
+import { librarySearchClientSource } from "./librarySearch.js";
 import type { LibraryItem } from "./library.js";
 import type { ApplicationUser, Submission } from "./identity.js";
 import {
@@ -173,7 +174,57 @@ const sharedCss = `
   .button:disabled { background: transparent; color: var(--ink-faint); border-color: var(--rule-soft); cursor: default; }
   .badge { display: inline-block; padding: 8px 14px; border: 1px dashed var(--rule-soft); color: var(--ink-muted); font-size: var(--text-sm); font-weight: 700; }
 
-  .toolbar { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-4) auto 0; }
+  .toolbar { display: block; position: sticky; top: 0; z-index: 20; margin: var(--space-4) auto 0; padding: 10px 0 0; background: var(--paper); }
+  .library-searchrow { display: flex; align-items: stretch; gap: 8px; }
+  .library-searchfield { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+  .library-searchfield .library-ico { position: absolute; left: 11px; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; color: var(--ink-faint); pointer-events: none; }
+  .library-searchfield input { width: 100%; min-width: 0; height: 44px; padding: 9px 64px 9px 37px; border: 1px solid var(--rule-soft); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--text-sm); }
+  .library-searchfield input:hover { border-color: var(--rule); }
+  .library-searchfield input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  .library-searchfield input::-webkit-search-cancel-button { display: none; }
+  .library-kbd { position: absolute; right: 9px; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--rule-soft); border-bottom-width: 2px; background: var(--paper); color: var(--ink-muted); font: 600 11px var(--sans); pointer-events: none; }
+  .library-clear { position: absolute; right: 6px; display: none; place-items: center; width: 28px; height: 28px; border: 0; background: transparent; color: var(--ink-muted); font-size: 20px; cursor: pointer; }
+  .library-searchfield.has-text .library-clear { display: grid; }
+  .library-searchfield.has-text .library-kbd { display: none; }
+  .library-filterbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid var(--rule-soft); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+  .library-filterbtn:hover { border-color: var(--rule); }
+  .library-filterbtn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .library-filterbtn .library-ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .library-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; }
+  .library-filterbar { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--rule-soft); flex-wrap: wrap; }
+  .library-filterbar .spacer { flex: 1; }
+  .library-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 12px; border: 1px solid var(--rule); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .library-chip .x { color: var(--ink-muted); font-size: 16px; }
+  .library-clearall { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; padding: 4px; cursor: pointer; }
+  .library-status { color: var(--ink-muted); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+  .library-mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; padding: 0 1px; box-shadow: inset 0 -2px 0 var(--accent); }
+  .library-snippet { margin: var(--space-2) 0 0; padding-left: 10px; border-left: 2px solid var(--accent); color: var(--ink-muted); font-family: var(--serif); font-size: var(--text-sm); line-height: 1.5; }
+  .library-snippet .library-where { font-family: var(--sans); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); margin-right: 6px; }
+  .library-filter-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(22,21,15,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .library-filter-sheet { width: 100%; background: var(--paper-raised); border-top: 2px solid var(--rule); padding: 8px 16px max(16px, env(safe-area-inset-bottom)); max-height: 88vh; overflow: auto; }
+  .library-filter-sheet .grab { width: 40px; height: 4px; background: var(--rule-soft); border-radius: 2px; margin: 4px auto 10px; }
+  .library-filter-panel { font-family: var(--sans); }
+  .library-filter-panel h3 { margin: 0 0 6px; font-size: var(--text-lg); font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+  .library-filter-panel h4 { margin: 16px 0 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); }
+  .library-filter-close { border: 0; background: transparent; color: var(--ink); font-size: 22px; cursor: pointer; }
+  .library-seg { display: flex; padding: 3px; border: 1px solid var(--rule-soft); background: var(--paper-sunken); border-radius: 999px; }
+  .library-seg button { flex: 1; border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: var(--text-sm); font-weight: 700; color: var(--ink-muted); display: inline-flex; gap: 6px; align-items: center; justify-content: center; cursor: pointer; }
+  .library-seg button[aria-pressed="true"] { background: var(--paper-raised); color: var(--ink); box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 0 0 1px var(--rule-soft); }
+  .library-seg .n, .library-sourcepill .n { font-weight: 600; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .library-sources { display: flex; flex-wrap: wrap; gap: 8px; }
+  .library-sourcepill { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border: 1px solid var(--rule-soft); background: var(--paper-raised); border-radius: 999px; font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+  .library-sourcepill.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .library-sourcepill.on .n { color: var(--paper); opacity: .75; }
+  .library-sortlist { border-top: 1px solid var(--rule-soft); }
+  .library-sortlist button { display: flex; width: 100%; justify-content: space-between; border: 0; border-bottom: 1px solid var(--rule-soft); background: transparent; padding: 12px 2px; font: inherit; font-size: var(--text-md); font-weight: 600; cursor: pointer; color: var(--ink); }
+  .library-sortlist button[aria-checked="true"] { font-weight: 800; }
+  .library-sortlist button[aria-checked="true"]::after { content: "✓"; color: var(--accent); }
+  .library-filter-foot { display: flex; gap: 10px; margin-top: 18px; }
+  .library-filter-foot button { flex: 1; padding: 12px; font: inherit; font-weight: 800; font-size: var(--text-sm); border: 1px solid var(--ink); cursor: pointer; }
+  .library-filter-foot .primary { background: var(--ink); color: var(--paper); }
+  .library-filter-foot .secondary { background: transparent; color: var(--ink); }
+  .library-filter-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; width: min(380px, 100%); background: var(--paper-raised); border: 1px solid var(--rule); box-shadow: 3px 3px 0 rgba(0,0,0,.14); padding: 4px 16px 16px; }
+  .library-filter-pop .grab { display: none; }
   .search, .select, .textarea { padding: 9px 11px; border: 1px solid var(--rule-soft); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--text-sm); }
   .search:hover, .select:hover, .textarea:hover { border-color: var(--rule); }
   .search { min-width: min(100%, 320px); }
@@ -254,6 +305,9 @@ const sharedCss = `
     .card-player-footer { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-3); }
     .toolbar { align-items: stretch; }
     .select, .search { width: 100%; }
+    .library-filterbtn-label { display: none; }
+    .library-filterbtn { width: 44px; padding: 0; }
+    .library-searchfield input { font-size: 16px; }
     .url-queue, .text-queue { grid-template-columns: 1fr; }
     .url-queue .anchors { grid-template-columns: 1fr; }
     .queue-row { grid-template-columns: 1fr; }
@@ -282,42 +336,47 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
 <body>
   ${renderChrome("library", user, identitySettingsUrl)}
   <section class="toolbar wrap" aria-label="Library controls">
-    <select id="source-filter" class="select" aria-label="Filter by source">
-      <option value="">All sources</option>
-    </select>
-    <select id="reading-filter" class="select" aria-label="Filter by progress">
-      <option value="">All articles</option>
-      <option value="unread">Unread</option>
-    </select>
-    <select id="sort-order" class="select" aria-label="Sort library">
-      <option value="generated-desc">Newest conversion</option>
-      <option value="published-desc">Article date</option>
-      <option value="title-asc">Title</option>
-    </select>
+    <div class="library-searchrow">
+      <div class="library-searchfield" id="library-searchfield">
+        <svg class="library-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        <input id="library-search" type="search" placeholder="Search titles, authors, article text" aria-label="Search articles" autocomplete="off" enterkeyhint="search">
+        <span class="library-kbd" aria-hidden="true">/</span>
+        <button class="library-clear" type="button" aria-label="Clear search">×</button>
+      </div>
+      <button type="button" id="library-filter-open" class="library-filterbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="library-filter-panel">
+        <svg class="library-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        <span class="library-filterbtn-label">Filters</span>
+      </button>
+    </div>
+    <div class="library-filterbar" id="library-filterbar"></div>
   </section>
   ${add.activity}
   <main id="library" class="library wrap">Loading...</main>
   <script>
     const root = document.getElementById("library");
-    const sourceFilter = document.getElementById("source-filter");
-    const readingFilter = document.getElementById("reading-filter");
-    const sortOrder = document.getElementById("sort-order");
+    const searchInput = document.getElementById("library-search");
+    const searchField = document.getElementById("library-searchfield");
+    const filterOpen = document.getElementById("library-filter-open");
+    const filterBar = document.getElementById("library-filterbar");
+    const toolbar = document.querySelector(".toolbar");
     let libraryItems = [];
     let libraryPlayers = [];
     let progressBySlug = {};
+    let libraryTexts = {};
+    let libraryTextRequest = null;
+    let filterPanel = null;
+    let filterReturnFocus = null;
 
     function text(value) {
       return value == null ? "" : String(value);
     }
 
     ${renderMediaPlayerClient(user?.id)}
-    function timestamp(value) {
-      const parsed = Date.parse(value || "");
-      return Number.isFinite(parsed) ? parsed : 0;
-    }
+    ${librarySearchClientSource()}
+    let filterState = parseLibraryFilterUrl(window.location.search);
 
     function sourceName(item) {
-      return text(item.sourceName || "Unknown Source");
+      return librarySourceName(item);
     }
 
     function localImageUrl(value) {
@@ -326,60 +385,29 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
 
     ${libraryCardImageUrl.toString()}
 
-    function populateSourceFilter(items) {
-      const selected = sourceFilter.value;
-      const sources = Array.from(new Set(items.map(sourceName))).sort((left, right) => left.localeCompare(right));
-      sourceFilter.textContent = "";
-      const all = document.createElement("option");
-      all.value = "";
-      all.textContent = "All sources";
-      sourceFilter.append(all);
-      for (const source of sources) {
-        const option = document.createElement("option");
-        option.value = source;
-        option.textContent = source;
-        sourceFilter.append(option);
-      }
-      sourceFilter.value = sources.includes(selected) ? selected : "";
-    }
-
-    function isUnread(slug) {
-      return !Object.hasOwn(progressBySlug, slug);
-    }
-
-    function sourceItems(items) {
-      const selectedSource = sourceFilter.value;
-      return selectedSource ? items.filter((item) => sourceName(item) === selectedSource) : items;
-    }
-
-    function filterLibraryItems(items) {
-      const sourced = sourceItems(items);
-      return readingFilter.value === "unread" ? sourced.filter((item) => isUnread(item.slug)) : sourced;
-    }
-
-    function updateUnreadOption(items) {
-      const option = readingFilter.querySelector('option[value="unread"]');
-      const count = sourceItems(items).filter((item) => isUnread(item.slug)).length;
-      option.textContent = "Unread " + count;
-    }
-
-    function rememberReadingFilter() {
+    function rememberFilterState() {
       const url = new URL(window.location.href);
-      if (readingFilter.value === "unread") url.searchParams.set("unread", "1");
-      else url.searchParams.delete("unread");
+      url.search = libraryFilterSearchParams(filterState).toString();
       history.replaceState(null, "", url);
     }
 
-    function sortLibraryItems(items) {
-      const sorted = [...items];
-      if (sortOrder.value === "published-desc") {
-        sorted.sort((left, right) => timestamp(right.publishedAt) - timestamp(left.publishedAt));
-      } else if (sortOrder.value === "title-asc") {
-        sorted.sort((left, right) => text(left.title).localeCompare(text(right.title)));
-      } else {
-        sorted.sort((left, right) => timestamp(right.generatedAt) - timestamp(left.generatedAt));
-      }
-      return sorted;
+    function setFilterState(patch) {
+      filterState = Object.assign({}, filterState, patch);
+      rememberFilterState();
+      renderLibrary();
+      if (filterPanel) renderFilterPanel();
+    }
+
+    function currentHits() {
+      if (!filterState.q.trim()) return null;
+      return rankLibrarySearch(libraryItems, filterState.q, libraryTexts);
+    }
+
+    function visibleLibraryItems() {
+      const hits = currentHits();
+      const filtered = filterLibraryItems(libraryItems, filterState, progressBySlug);
+      const matched = hits ? filtered.filter((item) => hits.some((hit) => hit.slug === item.slug)) : filtered;
+      return { hits, items: sortLibraryItems(matched, filterState.sort, hits) };
     }
 
     function destroyLibraryPlayers() {
@@ -389,19 +417,58 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       libraryPlayers = [];
     }
 
+    function sortLabel(sort, hits) {
+      if (sort === "published-desc") return "Article date";
+      if (sort === "title-asc") return "Title";
+      return hits ? "Best match" : "Newest conversion";
+    }
+
+    function renderFilterBar(hits, count) {
+      const active = libraryFilterActiveCount(filterState);
+      filterOpen.classList.toggle("on", active > 0);
+      filterOpen.innerHTML = '<svg class="library-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span class="library-filterbtn-label">Filters</span>' + (active ? ' <span class="library-badge">' + active + "</span>" : "");
+      const chips = [];
+      if (filterState.unread) chips.push('<button type="button" class="library-chip" data-clear="unread">Unread <span class="x">×</span></button>');
+      if (filterState.source) chips.push('<button type="button" class="library-chip" data-clear="source">' + escapeLibraryHtml(filterState.source) + ' <span class="x">×</span></button>');
+      if (filterState.sort !== "generated-desc") chips.push('<button type="button" class="library-chip" data-clear="sort">' + escapeLibraryHtml(sortLabel(filterState.sort, hits)) + ' <span class="x">×</span></button>');
+      const status = hits
+        ? count + (count === 1 ? " result" : " results") + ' for "' + escapeLibraryHtml(filterState.q) + '"'
+        : count + (count === 1 ? " article" : " articles");
+      filterBar.innerHTML = chips.join("") + (active > 1 ? '<button type="button" class="library-clearall" id="library-clear-all">Clear all</button>' : "") + '<span class="spacer"></span><span class="library-status">' + status + "</span>";
+      filterBar.querySelectorAll("[data-clear]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const key = button.getAttribute("data-clear");
+          if (key === "unread") setFilterState({ unread: false });
+          else if (key === "source") setFilterState({ source: "" });
+          else setFilterState({ sort: "generated-desc" });
+        });
+      });
+      const clearAll = document.getElementById("library-clear-all");
+      if (clearAll) clearAll.addEventListener("click", () => setFilterState({ unread: false, source: "", sort: "generated-desc" }));
+    }
+
     function renderLibrary() {
       destroyLibraryPlayers();
       root.textContent = "";
-      updateUnreadOption(libraryItems);
-      const visibleItems = sortLibraryItems(filterLibraryItems(libraryItems));
-      if (visibleItems.length === 0) {
+      searchField.classList.toggle("has-text", Boolean(searchInput.value));
+      const visible = visibleLibraryItems();
+      renderFilterBar(visible.hits, visible.items.length);
+      if (visible.items.length === 0) {
         const empty = document.createElement("div");
         empty.className = "empty";
         if (libraryItems.length === 0) {
           empty.textContent = "No audio yet.";
-        } else if (readingFilter.value === "unread" && sourceFilter.value) {
+        } else if (visible.hits) {
+          const title = document.createElement("p");
+          title.className = "empty-title";
+          title.textContent = 'No matches for "' + filterState.q + '"' + (filterState.source || filterState.unread ? " with these filters" : "") + ".";
+          const note = document.createElement("p");
+          note.className = "empty-note";
+          note.textContent = "Try a shorter word, or clear a filter.";
+          empty.append(title, note);
+        } else if (filterState.unread && filterState.source) {
           empty.textContent = "No unread articles for this source.";
-        } else if (readingFilter.value === "unread") {
+        } else if (filterState.unread) {
           const title = document.createElement("p");
           title.className = "empty-title";
           title.textContent = "No unread articles.";
@@ -415,12 +482,13 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
         root.append(empty);
         return;
       }
-      for (const item of visibleItems) {
-        renderLibraryItem(item);
+      const hitBySlug = visible.hits ? new Map(visible.hits.map((hit) => [hit.slug, hit])) : null;
+      for (const item of visible.items) {
+        renderLibraryItem(item, hitBySlug ? hitBySlug.get(item.slug) : null);
       }
     }
 
-    function renderLibraryItem(item) {
+    function renderLibraryItem(item, hit) {
       const section = document.createElement("section");
       section.className = "item";
 
@@ -445,8 +513,9 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const heading = document.createElement("h2");
       const headingLink = document.createElement("a");
       headingLink.href = "/article/" + encodeURIComponent(item.slug);
-      headingLink.textContent = item.title;
-      if (isUnread(item.slug)) {
+      if (hit) headingLink.innerHTML = highlightLibraryHtml(item.title, hit.terms);
+      else headingLink.textContent = item.title;
+      if (isLibraryUnread(item.slug, progressBySlug)) {
         const mark = document.createElement("span");
         mark.className = "unread-mark";
         mark.setAttribute("aria-hidden", "true");
@@ -456,7 +525,9 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       heading.append(headingLink);
       const meta = document.createElement("div");
       meta.className = "meta";
-      meta.textContent = [sourceName(item), item.author ? "By " + item.author : "", item.publishedAt, item.wordCount ? item.wordCount + " words" : ""].filter(Boolean).join(" - ");
+      const metaText = [sourceName(item), item.author ? "By " + item.author : "", item.publishedAt, item.wordCount ? item.wordCount + " words" : ""].filter(Boolean).join(" - ");
+      if (hit) meta.innerHTML = highlightLibraryHtml(metaText, hit.terms);
+      else meta.textContent = metaText;
       const tagline = document.createElement("p");
       tagline.className = "tagline";
       tagline.textContent = text(item.tagline);
@@ -481,9 +552,112 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       footer.append(actions, playerHost);
       content.append(heading, meta);
       if (item.tagline) content.append(tagline);
+      if (hit && hit.bodyMatch) {
+        const snippet = librarySearchSnippet(libraryTexts[item.slug] || "", hit.terms);
+        if (snippet) {
+          const note = document.createElement("p");
+          note.className = "library-snippet";
+          note.innerHTML = '<span class="library-where">In article</span>' + snippet;
+          content.append(note);
+        }
+      }
       if (image) section.append(image, content, footer);
       else section.append(content, footer);
       root.append(section);
+    }
+
+    function poolForCounts(ignore) {
+      const hits = currentHits();
+      return libraryItems.filter((item) => {
+        if (hits && !hits.some((hit) => hit.slug === item.slug)) return false;
+        if (!ignore.source && filterState.source && sourceName(item) !== filterState.source) return false;
+        if (!ignore.unread && filterState.unread && !isLibraryUnread(item.slug, progressBySlug)) return false;
+        return true;
+      });
+    }
+
+    function renderFilterPanel() {
+      if (!filterPanel) return;
+      const body = filterPanel.querySelector(".library-filter-body");
+      const hits = currentHits();
+      const unreadCount = poolForCounts({ unread: true }).filter((item) => isLibraryUnread(item.slug, progressBySlug)).length;
+      const sourcePool = poolForCounts({ source: true });
+      const sources = Array.from(new Set(libraryItems.map(sourceName))).sort((left, right) => left.localeCompare(right));
+      const count = visibleLibraryItems().items.length;
+      const sorts = [
+        ["generated-desc", hits ? "Best match" : "Newest conversion"],
+        ["published-desc", "Article date"],
+        ["title-asc", "Title"],
+      ];
+      body.innerHTML = '<h3>Filter &amp; sort<button type="button" class="library-filter-close" data-close aria-label="Close">×</button></h3>' +
+        '<h4>Show</h4><div class="library-seg" role="group" aria-label="Reading state"><button type="button" data-unread="0" aria-pressed="' + (!filterState.unread) + '">All articles</button><button type="button" data-unread="1" aria-pressed="' + filterState.unread + '">Unread <span class="n">' + unreadCount + "</span></button></div>" +
+        '<h4>Source</h4><div class="library-sources"><button type="button" class="library-sourcepill' + (!filterState.source ? " on" : "") + '" data-source="">All <span class="n">' + sourcePool.length + "</span></button>" +
+        sources.map((source) => '<button type="button" class="library-sourcepill' + (filterState.source === source ? " on" : "") + '" data-source="' + escapeLibraryHtml(source) + '">' + escapeLibraryHtml(source) + ' <span class="n">' + sourcePool.filter((item) => sourceName(item) === source).length + "</span></button>").join("") +
+        '</div><h4>Sort by</h4><div class="library-sortlist">' + sorts.map(([value, label]) => '<button type="button" data-sort="' + value + '" aria-checked="' + (filterState.sort === value) + '">' + label + "</button>").join("") +
+        '</div><div class="library-filter-foot"><button type="button" class="secondary" data-reset>Reset</button><button type="button" class="primary" data-close>Show ' + count + (count === 1 ? " article" : " articles") + "</button></div>";
+      body.querySelectorAll("[data-unread]").forEach((button) => button.addEventListener("click", () => setFilterState({ unread: button.getAttribute("data-unread") === "1" })));
+      body.querySelectorAll("[data-source]").forEach((button) => button.addEventListener("click", () => setFilterState({ source: button.getAttribute("data-source") || "" })));
+      body.querySelectorAll("[data-sort]").forEach((button) => button.addEventListener("click", () => setFilterState({ sort: button.getAttribute("data-sort") })));
+      body.querySelector("[data-reset]").addEventListener("click", () => setFilterState({ unread: false, source: "", sort: "generated-desc" }));
+      body.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", closeFilterPanel));
+    }
+
+    function filterFocusable() {
+      if (!filterPanel) return [];
+      return Array.from(filterPanel.querySelectorAll("button")).filter((button) => !button.disabled);
+    }
+
+    function closeFilterPanel() {
+      if (!filterPanel) return;
+      filterPanel.remove();
+      filterPanel = null;
+      filterOpen.setAttribute("aria-expanded", "false");
+      if (filterReturnFocus && typeof filterReturnFocus.focus === "function") filterReturnFocus.focus();
+      filterReturnFocus = null;
+    }
+
+    function openFilterPanel() {
+      if (filterPanel) {
+        closeFilterPanel();
+        return;
+      }
+      filterReturnFocus = document.activeElement;
+      const mobile = window.matchMedia("(max-width: 760px)").matches;
+      filterPanel = document.createElement("div");
+      if (mobile) {
+        filterPanel.className = "library-filter-scrim";
+        filterPanel.innerHTML = '<div class="library-filter-sheet library-filter-panel" id="library-filter-panel" role="dialog" aria-modal="true" aria-labelledby="library-filter-title"><div class="grab"></div><div class="library-filter-body"></div></div>';
+        filterPanel.addEventListener("click", (event) => { if (event.target === filterPanel) closeFilterPanel(); });
+        document.body.append(filterPanel);
+      } else {
+        filterPanel.className = "library-filter-pop library-filter-panel";
+        filterPanel.id = "library-filter-panel";
+        filterPanel.setAttribute("role", "dialog");
+        filterPanel.setAttribute("aria-modal", "true");
+        filterPanel.innerHTML = '<div class="library-filter-body"></div>';
+        toolbar.append(filterPanel);
+      }
+      const dialog = document.getElementById("library-filter-panel");
+      if (dialog) dialog.setAttribute("aria-labelledby", "library-filter-title");
+      filterOpen.setAttribute("aria-expanded", "true");
+      renderFilterPanel();
+      const heading = filterPanel.querySelector("h3");
+      if (heading) heading.id = "library-filter-title";
+      const first = filterFocusable()[0];
+      if (first) first.focus();
+    }
+
+    async function ensureLibraryTexts() {
+      if (libraryTextRequest) return libraryTextRequest;
+      libraryTextRequest = fetch("/library-text.json").then(async (response) => {
+        if (!response.ok) throw new Error("Could not load article text");
+        const document = await response.json();
+        libraryTexts = document && document.items && typeof document.items === "object" ? document.items : {};
+        if (filterState.q.trim()) renderLibrary();
+      }).catch(() => {
+        libraryTextRequest = null;
+      });
+      return libraryTextRequest;
     }
 
     async function loadLibrary() {
@@ -498,18 +672,56 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const items = progress && progress.items;
       progressBySlug = items && typeof items === "object" && !Array.isArray(items) ? items : {};
       applyProgressMap(progressBySlug);
-      populateSourceFilter(libraryItems);
+      searchInput.value = filterState.q;
       renderLibrary();
+      if (filterState.q.trim()) ensureLibraryTexts();
     }
 
-    if (new URLSearchParams(window.location.search).get("unread") === "1") readingFilter.value = "unread";
-    sourceFilter.addEventListener("change", renderLibrary);
-    sortOrder.addEventListener("change", renderLibrary);
-    readingFilter.addEventListener("change", () => {
-      rememberReadingFilter();
-      loadLibrary().catch((error) => {
-        root.textContent = error.message;
-      });
+    searchInput.addEventListener("focus", () => { ensureLibraryTexts(); });
+    searchInput.addEventListener("input", () => {
+      setFilterState({ q: searchInput.value });
+    });
+    searchField.querySelector(".library-clear").addEventListener("click", () => {
+      searchInput.value = "";
+      setFilterState({ q: "" });
+      searchInput.focus();
+    });
+    searchInput.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        searchInput.value = "";
+        setFilterState({ q: "" });
+        searchInput.blur();
+      }
+    });
+    filterOpen.addEventListener("click", openFilterPanel);
+    document.addEventListener("keydown", (event) => {
+      if (filterPanel) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeFilterPanel();
+          return;
+        }
+        if (event.key === "Tab") {
+          const nodes = filterFocusable();
+          if (!nodes.length) return;
+          const first = nodes[0];
+          const last = nodes[nodes.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+      if (event.key === "/" && !typing) {
+        event.preventDefault();
+        searchInput.focus();
+      }
     });
     loadLibrary().catch((error) => {
       root.textContent = error.message;

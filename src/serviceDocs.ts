@@ -254,6 +254,19 @@ const pirateRadioOpenApi = {
         },
       },
     },
+    "/library-text.json": {
+      get: {
+        tags: ["library"],
+        summary: "Library article text for search",
+        responses: {
+          "200": {
+            description: "Slug-to-plain-text map for the visible library. Includes an ETag keyed to library changes.",
+          },
+          "304": { description: "If-None-Match matched the current library text ETag." },
+          "401": { description: "No application session." },
+        },
+      },
+    },
     "/article/{slug}": {
       get: {
         tags: ["library"],
@@ -800,6 +813,7 @@ const endpointDocs: EndpointDoc[] = [
   { method: "GET", path: "/admin", description: "Admin quick-links page for operator checks." },
   { method: "POST", path: "/admin/propose-adapter", description: "Admin-only Cloud Agent that opens a host adapter PR and does not merge it." },
   { method: "GET", path: "/library.json", description: "Library manifest consumed by the reader UI." },
+  { method: "GET", path: "/library-text.json", description: "Slug-to-plain-text map for library search. Authenticated, ETag cacheable, and keyed to library changes." },
   { method: "GET", path: "/article/{slug}", description: "Dedicated article page with audio and story text." },
   { method: "POST", path: "/admin/articles/{slug}/delete", description: "Admin-only recoverable article deletion." },
   { method: "GET", path: "/progress", description: "List saved playback rows for the signed-in user. A missing slug has never been started." },

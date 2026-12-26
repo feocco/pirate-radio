@@ -116,11 +116,13 @@ async function authChecks(page, state) {
   if (customThumbCount === 1) {
     assert((await customThumbs.getAttribute("src") || "").startsWith("/images/"), "custom-text card image is not local");
   }
-  await page.locator("#source-filter").selectOption({ label: "Hyperdimensional" });
+  await page.locator("#library-filter-open").click();
+  await page.locator('#library-filter-panel [data-source="Hyperdimensional"]').click();
+  await page.locator("#library-filter-panel [data-close].primary").click();
   await page.getByRole("heading", { name: expectedArticles[0].title }).waitFor();
   assert(await page.getByRole("heading", { name: expectedArticles[1].title }).count() === 0, "filter kept Regulators");
   assert(await page.getByRole("heading", { name: expectedArticles[2].title }).count() === 0, "filter kept custom text");
-  await page.locator("#source-filter").selectOption({ label: "All sources" });
+  await page.locator('.library-chip[data-clear="source"]').click();
   for (const article of expectedArticles) {
     await page.getByRole("heading", { name: article.title }).waitFor();
   }

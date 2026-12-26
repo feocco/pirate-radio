@@ -202,7 +202,9 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     expect(await forwardSeekDisabled(page), "saved cards can seek before play").toEqual([true, false, false, true]);
     expect(traffic(), "untouched load").toEqual(untouched);
 
-    await page.selectOption("#sort-order", "title-asc");
+    await page.locator("#library-filter-open").click();
+    await page.locator('#library-filter-panel [data-sort="title-asc"]').click();
+    await page.locator("#library-filter-panel [data-close].primary").click();
     await page.waitForTimeout(QUIET_MS);
     expect(await titles.allTextContents()).toEqual(["Alpha", "Bravo", "Charlie", "Gap"]);
     expect(await visibleToggles()).toBe(4);
@@ -229,7 +231,9 @@ describe.skipIf(!existsSync(chromium.executablePath()))("shared media player in 
     // Pause can still queue the 2.5s progress write. Let it land before counting teardown.
     await page.waitForTimeout(QUIET_MS);
     const pausedWrites = written().length;
-    await page.selectOption("#sort-order", "generated-desc");
+    await page.locator("#library-filter-open").click();
+    await page.locator('#library-filter-panel [data-sort="generated-desc"]').click();
+    await page.locator("#library-filter-panel [data-close].primary").click();
     await expect.poll(() => written().length, { timeout: 5_000 }).toBe(pausedWrites + 1);
     expect(written().every(([path, seconds]) => path === "/progress/bravo" && seconds >= 42), "no teardown zero write").toBe(true);
     expect(store.progressRows.get(`${adminUser.id}:bravo`)!.positionSeconds).toBeGreaterThan(42);

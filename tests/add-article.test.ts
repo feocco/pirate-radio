@@ -103,6 +103,6 @@ describe("library add sheet", () => {
     expect(html).not.toContain('class="add-bar"');
     expect(html).not.toContain('href="/queue"');
     expect(html).not.toContain("Draft preview");
-    expect(html).toContain("source-filter");
+    expect(html).toContain("library-search");
   });
 });
