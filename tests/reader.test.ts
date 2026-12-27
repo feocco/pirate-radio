@@ -98,6 +98,9 @@ describe("reader page", () => {
 
     expectSharedPlayer(html);
     expect(html).toContain("/library.json");
+    expect(html).toContain("visibilitychange");
+    expect(html).toContain("pageshow");
+    expect(html).toContain("library-new-pill");
     expect(html).toContain("localStorage");
     expect(html).toContain("library-search");
     expect(html).toContain("library-filter-open");

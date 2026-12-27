@@ -95,6 +95,7 @@ const sharedCss = `
   .deck { max-width: 62ch; margin-top: var(--space-3); font-size: var(--text-xl); line-height: 1.4; color: var(--ink-muted); }
 
   .library { display: grid; gap: var(--space-4); margin: var(--space-4) auto var(--space-6); }
+  .library-new-pill { position: fixed; left: 50%; bottom: calc(16px + var(--dock-space)); z-index: 40; transform: translateX(-50%); padding: 8px 14px; border: 1px solid var(--rule); border-radius: 999px; background: var(--ink); color: var(--paper); font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, .18); }
   .item { display: grid; grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: auto auto; gap: 0; padding: 0; border: 1px solid var(--rule-soft); border-radius: 18px; background: var(--paper-raised); overflow: hidden; }
   .thumb { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 190px; object-fit: cover; background: var(--paper-sunken); border: 0; display: block; }
   .item-body { grid-column: 2; grid-row: 1; min-width: 0; padding: var(--space-4); }
@@ -409,6 +410,10 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     let topicEditSlug = "";
     let filterPanel = null;
     let filterReturnFocus = null;
+    let pendingLibrary = null;
+    let newArticlePill = null;
+    let libraryResumeTimer = 0;
+    let libraryResumeRequest = null;
 
     function text(value) {
       return value == null ? "" : String(value);
@@ -797,7 +802,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       return libraryTextRequest;
     }
 
-    async function loadLibrary() {
+    async function fetchLibraryDocument() {
       let libraryResponse;
       let savedProgress;
       try {
@@ -810,12 +815,24 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       }
       if (!libraryResponse.ok) throw new Error("Could not load library");
       const manifest = await libraryResponse.json();
-      libraryItems = Array.isArray(manifest.items) ? manifest.items : [];
-      libraryUploaders = Array.isArray(manifest.uploaders) ? manifest.uploaders : [];
-      savedFilterDefault = parseLibraryFilterDefault(manifest.filterDefault) || null;
-      if (typeof manifest.hideWorkByDefault === "boolean") hideWorkByDefault = manifest.hideWorkByDefault;
-      progressBySlug = savedProgress;
-      if (!libraryFilterUrlHasState(window.location.search)) {
+      return {
+        items: Array.isArray(manifest.items) ? manifest.items : [],
+        uploaders: Array.isArray(manifest.uploaders) ? manifest.uploaders : [],
+        filterDefault: parseLibraryFilterDefault(manifest.filterDefault) || null,
+        hideWorkByDefault: typeof manifest.hideWorkByDefault === "boolean" ? manifest.hideWorkByDefault : hideWorkByDefault,
+        savedProgress,
+      };
+    }
+
+    function applyLibraryDocument(document, options) {
+      const restoreScroll = Boolean(options && options.restoreScroll);
+      const scrollY = restoreScroll ? window.scrollY : 0;
+      libraryItems = document.items;
+      libraryUploaders = document.uploaders;
+      savedFilterDefault = document.filterDefault;
+      hideWorkByDefault = document.hideWorkByDefault;
+      progressBySlug = document.savedProgress;
+      if (options && options.initial && !libraryFilterUrlHasState(window.location.search)) {
         filterState = Object.assign({}, filterState, startingFilterDefault());
         rememberFilterState();
       }
@@ -823,6 +840,95 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       renderLibrary();
       syncLibraryListenDock();
       if (filterState.q.trim()) ensureLibraryTexts();
+      if (restoreScroll) window.scrollTo(0, scrollY);
+    }
+
+    async function loadLibrary() {
+      pendingLibrary = null;
+      hideNewArticlePill();
+      applyLibraryDocument(await fetchLibraryDocument(), { initial: true });
+    }
+
+    function newArticleCount(nextItems) {
+      const known = new Set(libraryItems.map((item) => item.slug));
+      return nextItems.filter((item) => !known.has(item.slug)).length;
+    }
+
+    function libraryListChanged(nextItems) {
+      if (nextItems.length !== libraryItems.length) return true;
+      const known = new Set(libraryItems.map((item) => item.slug));
+      return nextItems.some((item) => !known.has(item.slug));
+    }
+
+    function libraryAudioPlaying() {
+      const dockAudio = window.__pirateRadioDock && window.__pirateRadioDock.audio;
+      if (dockAudio && !dockAudio.paused) return true;
+      return libraryPlayers.some((mounted) => mounted.audio && !mounted.audio.paused);
+    }
+
+    function hideNewArticlePill() {
+      if (!newArticlePill) return;
+      newArticlePill.remove();
+      newArticlePill = null;
+    }
+
+    function showNewArticlePill(count) {
+      hideNewArticlePill();
+      newArticlePill = document.createElement("button");
+      newArticlePill.type = "button";
+      newArticlePill.className = "library-new-pill";
+      newArticlePill.textContent = count <= 0 ? "Library updated" : count === 1 ? "1 new article" : count + " new articles";
+      newArticlePill.addEventListener("click", () => {
+        const next = pendingLibrary;
+        pendingLibrary = null;
+        hideNewArticlePill();
+        if (next) applyLibraryDocument(next, { restoreScroll: false });
+        window.scrollTo(0, 0);
+      });
+      document.body.append(newArticlePill);
+    }
+
+    async function refreshLibraryOnResume() {
+      if (libraryResumeRequest) return libraryResumeRequest;
+      libraryResumeRequest = fetchLibraryDocument().then((document) => {
+        const added = newArticleCount(document.items);
+        if (!libraryListChanged(document.items)) {
+          pendingLibrary = null;
+          hideNewArticlePill();
+          return;
+        }
+        if (window.scrollY > 80 || libraryAudioPlaying()) {
+          pendingLibrary = document;
+          showNewArticlePill(added);
+          return;
+        }
+        pendingLibrary = null;
+        hideNewArticlePill();
+        applyLibraryDocument(document, { restoreScroll: true });
+      }).catch(() => {}).finally(() => {
+        libraryResumeRequest = null;
+      });
+      return libraryResumeRequest;
+    }
+
+    function scheduleLibraryResume() {
+      if (document.visibilityState === "hidden") return;
+      window.clearTimeout(libraryResumeTimer);
+      libraryResumeTimer = window.setTimeout(() => {
+        refreshLibraryOnResume();
+      }, 50);
+    }
+
+    function onLibraryVisibility() {
+      if (document.visibilityState === "visible") scheduleLibraryResume();
+    }
+
+    function onLibraryPageShow(event) {
+      if (event.persisted) scheduleLibraryResume();
+    }
+
+    function onLibraryFocus() {
+      scheduleLibraryResume();
     }
 
     searchInput.addEventListener("focus", () => { ensureLibraryTexts(); });
@@ -887,10 +993,19 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     function destroyReaderPage() {
       destroyLibraryPlayers();
       document.removeEventListener("keydown", onLibraryKeydown);
+      document.removeEventListener("visibilitychange", onLibraryVisibility);
+      window.removeEventListener("pageshow", onLibraryPageShow);
+      window.removeEventListener("focus", onLibraryFocus);
+      window.clearTimeout(libraryResumeTimer);
+      hideNewArticlePill();
+      pendingLibrary = null;
       if (filterPanel) closeFilterPanel();
     }
     window.__destroyLibraryPlayers = destroyLibraryPlayers;
     window.__destroyReaderPage = destroyReaderPage;
+    document.addEventListener("visibilitychange", onLibraryVisibility);
+    window.addEventListener("pageshow", onLibraryPageShow);
+    window.addEventListener("focus", onLibraryFocus);
     loadLibrary().catch((error) => {
       root.textContent = error.message;
     });
