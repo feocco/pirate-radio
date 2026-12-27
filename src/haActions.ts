@@ -1,13 +1,21 @@
 import { parsePirateRadioAction, type ParsedPirateRadioAction } from "./notifications.js";
 
+const DEFAULT_RECONNECT_DELAY_MS = 5000;
+const DEFAULT_SUSTAINED_OUTAGE_MS = 120_000;
+
 export interface HomeAssistantActionListenerOptions {
   haUrl?: string;
   token?: string;
   onAction: (action: ParsedPirateRadioAction) => Promise<void>;
+  reconnectDelayMs?: number;
+  sustainedOutageMs?: number;
 }
 
 export class HomeAssistantActionListener {
   private stopped = false;
+  private disconnectEpisodeStartedAt?: number;
+  private loggedDisconnectWarning = false;
+  private loggedSustainedOutage = false;
 
   constructor(private readonly options: HomeAssistantActionListenerOptions) {}
 
@@ -20,10 +28,13 @@ export class HomeAssistantActionListener {
     while (!this.stopped) {
       try {
         await this.connectOnce();
-      } catch (error) {
         if (!this.stopped) {
-          console.error("[pirate-radio] Home Assistant listener error", error);
-          await delay(5000);
+          this.logHandledDisconnect();
+        }
+      } catch {
+        if (!this.stopped) {
+          this.logHandledDisconnect();
+          await delay(this.options.reconnectDelayMs ?? DEFAULT_RECONNECT_DELAY_MS);
         }
       }
     }
@@ -58,6 +69,7 @@ export class HomeAssistantActionListener {
           }),
         );
         console.log("[pirate-radio] subscribed to Home Assistant mobile actions");
+        this.clearDisconnectEpisode();
       } else if (message.type === "event") {
         const eventPayload = message.event as { data?: { action?: string } } | undefined;
         const actionName = eventPayload?.data?.action;
@@ -73,6 +85,29 @@ export class HomeAssistantActionListener {
     await new Promise<void>((resolve) => {
       socket.addEventListener("close", () => resolve(), { once: true });
     });
+  }
+
+  private logHandledDisconnect(): void {
+    const now = Date.now();
+    if (this.disconnectEpisodeStartedAt === undefined) {
+      this.disconnectEpisodeStartedAt = now;
+    }
+    if (!this.loggedDisconnectWarning) {
+      console.warn("[pirate-radio] Home Assistant listener disconnected; retrying");
+      this.loggedDisconnectWarning = true;
+      return;
+    }
+    const sustainedOutageMs = this.options.sustainedOutageMs ?? DEFAULT_SUSTAINED_OUTAGE_MS;
+    if (!this.loggedSustainedOutage && now - this.disconnectEpisodeStartedAt >= sustainedOutageMs) {
+      console.error("[pirate-radio] Home Assistant listener still disconnected");
+      this.loggedSustainedOutage = true;
+    }
+  }
+
+  private clearDisconnectEpisode(): void {
+    this.disconnectEpisodeStartedAt = undefined;
+    this.loggedDisconnectWarning = false;
+    this.loggedSustainedOutage = false;
   }
 }
 
