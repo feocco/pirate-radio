@@ -186,6 +186,34 @@ describe.skipIf(!existsSync(chromium.executablePath()))("library resume refresh"
     }
   });
 
+  test("resume does not stop a playing library card", { timeout: 60_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 412, height: 800 } });
+    try {
+      await page.goto(`${baseUrl}/`);
+      await expect.poll(() => cardTitles(page)).toContain("Sixth Post");
+      const card = page.locator(".item").first();
+      await card.locator(".shk-btn_toggle").click();
+      await expect.poll(async () => {
+        const [minutes, seconds] = ((await card.locator(".shk-time_now").textContent()) ?? "00:00").split(":").map(Number);
+        return minutes * 60 + seconds;
+      }, { timeout: 10_000 }).toBeGreaterThan(0);
+      const clockSeconds = async () => {
+        const [minutes, seconds] = ((await card.locator(".shk-time_now").textContent()) ?? "00:00").split(":").map(Number);
+        return minutes * 60 + seconds;
+      };
+      const before = await clockSeconds();
+
+      await resumeLibrary(page, "visibility");
+      await page.waitForTimeout(1500);
+      const after = await clockSeconds();
+      const label = await card.locator(".shk-btn_toggle").getAttribute("aria-label");
+      expect(label ?? "", `clock ${before} -> ${after}`).toMatch(/pause/i);
+      expect(after).toBeGreaterThanOrEqual(before);
+    } finally {
+      await page.close();
+    }
+  });
+
   test("a cold open shows the latest list", { timeout: 60_000 }, async () => {
     added += 1;
     await addArticle(libraryDir, `cold-open-${added}`, "Cold Open Post", "2026-12-27T17:40:00.000Z");
