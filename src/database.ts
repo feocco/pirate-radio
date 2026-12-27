@@ -76,6 +76,9 @@ const migrations = [
   `
     ALTER TABLE app_users ADD COLUMN IF NOT EXISTS library_filter_default jsonb;
   `,
+  `
+    ALTER TABLE app_users ADD COLUMN IF NOT EXISTS groups jsonb GENERATED ALWAYS AS (groups_json) STORED;
+  `,
 ];
 
 export interface CreateSubmissionInput {

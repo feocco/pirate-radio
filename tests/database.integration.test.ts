@@ -92,3 +92,64 @@ integration("Postgres application state", () => {
     expect(await database.libraryFilterDefault(user.id)).toMatchObject({ topic: "industry", uploader: "mine" });
   });
 });
+
+const listingSql = "select id, username, display_name, groups, library_filter_default from app_users order by username";
+
+integration("Postgres app_users listing columns", () => {
+  let database: PirateRadioDatabase;
+
+  beforeAll(async () => {
+    database = new PirateRadioDatabase(databaseUrl!);
+  });
+
+  afterAll(async () => {
+    await database?.pool.query("DROP TABLE IF EXISTS legacy_imports, submissions, playback_progress, oidc_transactions, sessions, app_users, schema_migrations CASCADE");
+    await database?.migrate();
+    await database?.close();
+  });
+
+  test("migrates a version-1 database so the user listing query can read groups", async () => {
+    await database.pool.query("DROP TABLE IF EXISTS legacy_imports, submissions, playback_progress, oidc_transactions, sessions, app_users, schema_migrations CASCADE");
+    await database.pool.query("CREATE TABLE schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+    await database.pool.query(`
+      CREATE TABLE app_users (
+        id text PRIMARY KEY,
+        issuer text NOT NULL,
+        subject text NOT NULL,
+        username text NOT NULL,
+        display_name text NOT NULL,
+        email text NOT NULL,
+        groups_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (issuer, subject)
+      )
+    `);
+    await database.pool.query("INSERT INTO schema_migrations (version) VALUES (1)");
+    await database.pool.query(
+      `INSERT INTO app_users (id, issuer, subject, username, display_name, email, groups_json)
+       VALUES ('user-1', 'https://issuer/', 'reader', 'reader', 'Reader', 'reader@example.com', '["pirate-radio-users"]'::jsonb)`,
+    );
+
+    await expect(database.pool.query(listingSql)).rejects.toThrow(/column "groups" does not exist/);
+
+    await database.migrate();
+    const listed = await database.pool.query(listingSql);
+    expect(listed.rows).toEqual([
+      { id: "user-1", username: "reader", display_name: "Reader", groups: ["pirate-radio-users"], library_filter_default: null },
+    ]);
+
+    await database.migrate();
+    expect((await database.pool.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map((row) => Number(row.version))).toEqual([1, 2, 3]);
+  });
+
+  test("creates groups and library_filter_default on a fresh database", async () => {
+    await database.pool.query("DROP TABLE IF EXISTS legacy_imports, submissions, playback_progress, oidc_transactions, sessions, app_users, schema_migrations CASCADE");
+    await database.migrate();
+    const user = await database.upsertUser({ issuer: "https://issuer/", subject: "fresh", username: "fresh", displayName: "Fresh", email: "fresh@example.com", groups: ["pirate-radio-users"] });
+    const listed = await database.pool.query(listingSql);
+    expect(listed.rows).toEqual([
+      { id: user.id, username: "fresh", display_name: "Fresh", groups: ["pirate-radio-users"], library_filter_default: null },
+    ]);
+  });
+});
