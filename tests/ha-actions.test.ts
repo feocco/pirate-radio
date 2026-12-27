@@ -277,7 +277,7 @@ function joinedLogs(...spies: Array<ReturnType<typeof vi.spyOn>>): string {
     .flatMap((spy) => spy.mock.calls)
     .map((args) =>
       args
-        .map((arg) => (arg instanceof Error ? `${arg.message}\n${arg.stack ?? ""}` : String(arg)))
+        .map((arg: unknown) => (arg instanceof Error ? `${arg.message}\n${arg.stack ?? ""}` : String(arg)))
         .join(" "),
     )
     .join("\n");
