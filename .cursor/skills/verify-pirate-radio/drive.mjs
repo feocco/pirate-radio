@@ -468,6 +468,53 @@ async function queueChecks(page, state) {
   log(state.evidenceDir, "queue redirected home");
 }
 
+async function assertArticleDockLayout(page, width) {
+  const layout = await page.evaluate(() => {
+    const dock = document.getElementById("listen-dock");
+    const time = document.querySelector("#article-player .shk-time");
+    const now = document.querySelector("#article-player .shk-time_now");
+    const duration = document.querySelector("#article-player .shk-time_duration");
+    const bar = document.querySelector("#article-player .shk-bar");
+    if (!dock || !time || !now || !duration || !bar) return null;
+    const dockBox = dock.getBoundingClientRect();
+    const barBox = bar.getBoundingClientRect();
+    const parts = [now, duration].map((node) => {
+      const box = node.getBoundingClientRect();
+      const host = node.clientHeight > 0 ? node : time;
+      const hostBox = (box.height > 0 ? node : time).getBoundingClientRect();
+      const points = [
+        [hostBox.left + 1, hostBox.top + 1],
+        [hostBox.right - 1, hostBox.top + 1],
+        [hostBox.left + hostBox.width / 2, hostBox.top + hostBox.height / 2],
+        [hostBox.left + 1, hostBox.bottom - 1],
+        [hostBox.right - 1, hostBox.bottom - 1],
+      ];
+      const covered = points.some(([x, y]) => {
+        const hit = document.elementFromPoint(x, y);
+        return !hit || !(host === hit || host.contains(hit) || time.contains(hit));
+      });
+      return {
+        inside: hostBox.top >= dockBox.top - 0.5 && hostBox.bottom <= dockBox.bottom + 0.5
+          && hostBox.left >= dockBox.left - 0.5 && hostBox.right <= dockBox.right + 0.5,
+        clipped: host.scrollHeight > host.clientHeight,
+        covered,
+      };
+    });
+    return {
+      inside: parts.every((part) => part.inside),
+      clipped: parts.some((part) => part.clipped),
+      covered: parts.some((part) => part.covered),
+      barShare: barBox.width / dockBox.width,
+    };
+  });
+  assert(layout, `${width}px article dock layout missing`);
+  assert(layout.inside, `${width}px time readout left the dock: ${JSON.stringify(layout)}`);
+  assert(!layout.clipped, `${width}px time readout clipped: ${JSON.stringify(layout)}`);
+  assert(!layout.covered, `${width}px time readout covered: ${JSON.stringify(layout)}`);
+  if (width >= 768) assert(layout.barShare >= 0.5, `${width}px scrubber share ${layout.barShare}`);
+  return layout;
+}
+
 async function lookChecks(page, state) {
   const regulators = expectedArticles[1];
   const viewports = [
@@ -549,6 +596,28 @@ async function lookChecks(page, state) {
       await page.goto(`${state.publicUrl}/`, { waitUntil: "domcontentloaded" });
     }
   }
+
+  proof.articleDockLayout = {};
+  for (const width of [768, 900, 1024, 1280, 1440, 412]) {
+    await page.setViewportSize({ width, height: width === 412 ? 800 : 900 });
+    await page.goto(`${state.publicUrl}/article/${regulators.slug}`, { waitUntil: "domcontentloaded" });
+    await page.locator("#listen-dock").waitFor();
+    const playing = await page.evaluate(() => {
+      const audio = window.__pirateRadioDock?.audio;
+      return Boolean(audio && !audio.paused);
+    });
+    if (!playing) {
+      await page.locator("#article-player .shk-btn_toggle").click();
+      await page.waitForFunction(() => {
+        const audio = window.__pirateRadioDock?.audio;
+        return Boolean(audio && !audio.paused);
+      }, null, { timeout: 10000 });
+    }
+    proof.articleDockLayout[width] = await assertArticleDockLayout(page, width);
+    await page.locator("#listen-dock").screenshot({ path: path.join(state.evidenceDir, `look-article-dock-${width}.png`) });
+  }
+  await page.locator("#article-player .shk-btn_toggle").click();
+  await page.waitForFunction(() => window.__pirateRadioDock.audio.paused, null, { timeout: 5000 });
 
   await page.setViewportSize({ width: 412, height: 800 });
   await page.goto(`${state.publicUrl}/article/${regulators.slug}`, { waitUntil: "domcontentloaded" });

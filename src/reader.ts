@@ -313,6 +313,8 @@ const sharedCss = `
   .listen-dock-status { display: block; font-size: 12px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .listen-dock .media-player { margin: 0; }
   .listen-dock .media-player.compact .shk-player { padding: 0; }
+  .listen-dock .media-player.compact .shk-time_now,
+  .listen-dock .media-player.compact .shk-time_duration { line-height: 14px; min-height: 14px; }
   .listen-dock .media-player.compact .shk-controls { --player-edge: 0px; padding-inline: 0; }
   .listen-dock .media-player.compact .shk-btn_more,
   .listen-dock .media-player.compact .shk-controls_extra { display: none; }
@@ -321,6 +323,14 @@ const sharedCss = `
   .listen-dock .media-player.compact .shk-btn_backward { grid-column: 2; }
   .listen-dock .media-player.compact .shk-btn_toggle { grid-column: 3; }
   .listen-dock .media-player.compact .shk-btn_forward { grid-column: 4; }
+  /* Desktop Shikwasa pins the bar and time above the controls. The dock
+     had removed that top padding, and the bar paint matched the dock. */
+  @media (min-width: 641px) {
+    .listen-dock .media-player.compact .shk-player { padding: 22px 0 0; }
+    .listen-dock .media-player.compact .shk-bar_wrap { top: 14px; padding: 4px 0 0; }
+    .listen-dock .media-player.compact .shk-display { top: 0; right: 0; }
+    .listen-dock .media-player.compact .shk-bar { background: var(--rule-soft); }
+  }
   @media (min-width: 761px) {
     .listen-dock { left: 50%; right: auto; width: min(760px, calc(100% - 48px)); transform: translateX(-50%); }
     .listen-dock-row { grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); align-items: center; }
