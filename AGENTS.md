@@ -77,6 +77,7 @@ npm run cli -- export-progress --user-id <id>
 npm run cli -- propose-adapter "<url>"
 npm run cli -- backfill-thumbnails --dry-run
 npm run cli -- backfill-alignment --dry-run
+npm run cli -- backfill-topics --dry-run
 ```
 
 `propose-adapter` opens a pull request and does not merge it. `login` writes
@@ -163,7 +164,9 @@ runtime configuration in `homelab-config`.
   for each library article that does not have one. It does not delete library
   files. The additive `backfill-alignment` command writes alignment JSON for
   library articles that have audio and no alignment. It is idempotent and does
-  not delete library files.
+  not delete library files. The additive `backfill-topics` command writes a
+  Work, Industry, or Other label for library articles that do not have one. It
+  is idempotent and does not delete library files.
 
 ## Verification
 

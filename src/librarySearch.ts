@@ -1,4 +1,5 @@
 export type LibrarySort = "generated-desc" | "published-desc" | "title-asc";
+export type LibraryTopicFilter = "" | "work" | "industry" | "other";
 
 export interface LibrarySearchItem {
   slug: string;
@@ -7,6 +8,8 @@ export interface LibrarySearchItem {
   sourceName?: string;
   publishedAt?: string;
   generatedAt?: string;
+  topic?: string;
+  uploadedById?: string;
 }
 
 export interface LibraryFilterState {
@@ -14,6 +17,18 @@ export interface LibraryFilterState {
   source: string;
   unread: boolean;
   sort: LibrarySort;
+  topic: LibraryTopicFilter;
+  hideWork: boolean;
+  uploader: string;
+}
+
+export interface LibraryFilterDefault {
+  unread: boolean;
+  source: string;
+  sort: LibrarySort;
+  topic: LibraryTopicFilter;
+  hideWork: boolean;
+  uploader: string;
 }
 
 export interface LibrarySearchHit {
@@ -30,7 +45,56 @@ export const DEFAULT_LIBRARY_FILTER: LibraryFilterState = {
   source: "",
   unread: false,
   sort: "generated-desc",
+  topic: "",
+  hideWork: false,
+  uploader: "",
 };
+
+export function unsavedLibraryFilterDefault(hideWorkByDefault: boolean): LibraryFilterDefault {
+  return {
+    unread: false,
+    source: "",
+    sort: "generated-desc",
+    topic: "",
+    hideWork: hideWorkByDefault,
+    uploader: "",
+  };
+}
+
+export function libraryItemTopic(item: Pick<LibrarySearchItem, "topic">): LibraryTopicFilter {
+  return item.topic === "work" || item.topic === "industry" || item.topic === "other" ? item.topic : "";
+}
+
+export function parseLibraryFilterDefault(value: unknown): LibraryFilterDefault | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const sortValue = typeof record.sort === "string" ? record.sort : "";
+  const topicValue = typeof record.topic === "string" ? record.topic : "";
+  return {
+    unread: record.unread === true,
+    source: typeof record.source === "string" ? record.source : "",
+    sort: sortValue === "published-desc" || sortValue === "title-asc" ? sortValue : "generated-desc",
+    topic: topicValue === "work" || topicValue === "industry" || topicValue === "other" ? topicValue : "",
+    hideWork: record.hideWork === true,
+    uploader: typeof record.uploader === "string" ? record.uploader : "",
+  };
+}
+
+export function libraryFilterDefaultFromState(state: LibraryFilterState): LibraryFilterDefault {
+  return {
+    unread: state.unread,
+    source: state.source,
+    sort: state.sort,
+    topic: state.topic,
+    hideWork: state.hideWork,
+    uploader: state.uploader,
+  };
+}
+
+export function libraryFilterUrlHasState(search: string): boolean {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return ["q", "unread", "source", "sort", "topic", "hideWork", "uploader"].some((key) => params.has(key));
+}
 
 export function librarySourceName(item: Pick<LibrarySearchItem, "sourceName">): string {
   return item.sourceName || "Unknown Source";
@@ -166,11 +230,23 @@ export function filterLibraryItems<T extends LibrarySearchItem>(
   items: T[],
   state: LibraryFilterState,
   progressBySlug: Record<string, unknown>,
+  viewerId = "",
 ): T[] {
   const sourced = state.source
     ? items.filter((item) => librarySourceName(item) === state.source)
     : items;
-  return state.unread ? sourced.filter((item) => isLibraryUnread(item.slug, progressBySlug)) : sourced;
+  const topical = state.topic
+    ? sourced.filter((item) => libraryItemTopic(item) === state.topic)
+    : state.hideWork
+      ? sourced.filter((item) => libraryItemTopic(item) !== "work")
+      : sourced;
+  const uploaded = state.uploader
+    ? topical.filter((item) => {
+      const owner = item.uploadedById || "";
+      return state.uploader === "mine" ? Boolean(viewerId) && owner === viewerId : owner === state.uploader;
+    })
+    : topical;
+  return state.unread ? uploaded.filter((item) => isLibraryUnread(item.slug, progressBySlug)) : uploaded;
 }
 
 export function sortLibraryItems<T extends LibrarySearchItem>(
@@ -202,11 +278,15 @@ export function libraryTimestamp(value: string | undefined): number {
 export function parseLibraryFilterUrl(search: string): LibraryFilterState {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const sortValue = params.get("sort") ?? "";
+  const topicValue = params.get("topic") ?? "";
   return {
     q: params.get("q") ?? "",
     source: params.get("source") ?? "",
     unread: params.get("unread") === "1",
     sort: sortValue === "published-desc" || sortValue === "title-asc" ? sortValue : "generated-desc",
+    topic: topicValue === "work" || topicValue === "industry" || topicValue === "other" ? topicValue : "",
+    hideWork: params.get("hideWork") === "1",
+    uploader: params.get("uploader") ?? "",
   };
 }
 
@@ -216,16 +296,29 @@ export function libraryFilterSearchParams(state: LibraryFilterState): URLSearchP
   if (state.unread) params.set("unread", "1");
   if (state.source) params.set("source", state.source);
   if (state.sort !== "generated-desc") params.set("sort", state.sort);
+  if (state.topic) params.set("topic", state.topic);
+  if (state.hideWork) params.set("hideWork", "1");
+  if (state.uploader) params.set("uploader", state.uploader);
   return params;
 }
 
 export function libraryFilterActiveCount(state: LibraryFilterState): number {
-  return (state.source ? 1 : 0) + (state.unread ? 1 : 0) + (state.sort !== "generated-desc" ? 1 : 0);
+  return (state.source ? 1 : 0)
+    + (state.unread ? 1 : 0)
+    + (state.sort !== "generated-desc" ? 1 : 0)
+    + (state.topic ? 1 : 0)
+    + (state.hideWork ? 1 : 0)
+    + (state.uploader ? 1 : 0);
 }
 
 export function librarySearchClientSource(): string {
   return [
     librarySourceName,
+    libraryItemTopic,
+    unsavedLibraryFilterDefault,
+    parseLibraryFilterDefault,
+    libraryFilterDefaultFromState,
+    libraryFilterUrlHasState,
     normalizeLibraryText,
     tokenizeLibraryQuery,
     libraryPrefixHit,

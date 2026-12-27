@@ -49,6 +49,7 @@ export class MemoryStore implements PirateRadioStore {
   sessions = new Map<string, { userId: string; expiresAt: Date }>();
   progressRows = new Map<string, PlaybackProgress>();
   submissionRows: Submission[] = [];
+  filterDefaults = new Map<string, unknown>();
 
   async upsertUser(identity: OidcIdentitySnapshot): Promise<ApplicationUser> {
     const existing = [...this.users.values()].find((user) => user.issuer === identity.issuer && user.subject === identity.subject);
@@ -111,5 +112,23 @@ export class MemoryStore implements PirateRadioStore {
   async firstSuccessfulSubmitter(slug: string): Promise<ApplicationUser | undefined> {
     const submission = [...this.submissionRows].reverse().find((item) => item.slug === slug && item.status === "succeeded" && item.submittedBy);
     return submission?.submittedBy ? this.users.get(submission.submittedBy) : undefined;
+  }
+  async successfulSubmitters(): Promise<Array<{ slug: string; id: string; displayName: string }>> {
+    const seen = new Set<string>();
+    const rows: Array<{ slug: string; id: string; displayName: string }> = [];
+    for (const submission of [...this.submissionRows].reverse()) {
+      if (!submission.slug || submission.status !== "succeeded" || !submission.submittedBy || seen.has(submission.slug)) continue;
+      const user = this.users.get(submission.submittedBy);
+      if (!user) continue;
+      seen.add(submission.slug);
+      rows.push({ slug: submission.slug, id: user.id, displayName: user.displayName });
+    }
+    return rows;
+  }
+  async libraryFilterDefault(userId: string): Promise<unknown> {
+    return this.filterDefaults.get(userId);
+  }
+  async saveLibraryFilterDefault(userId: string, value: unknown): Promise<void> {
+    this.filterDefaults.set(userId, value);
   }
 }

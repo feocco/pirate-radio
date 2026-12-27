@@ -81,6 +81,15 @@ export async function startQaStack(): Promise<QaStack> {
     });
 
     const mockXai = await listen(servers, async (request, response) => {
+      if (request.method === "POST" && request.url === "/v1/chat/completions") {
+        for await (const _chunk of request) {
+          /* drain */
+        }
+        response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+          choices: [{ message: { content: "other" } }],
+        }));
+        return;
+      }
       if (request.method !== "POST" || request.url !== "/v1/tts") {
         response.writeHead(404, { "content-type": "application/json" }).end('{"error":"mock xAI: unsupported route"}');
         return;

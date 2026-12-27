@@ -12,6 +12,7 @@ import { PirateRadioService } from "./server.js";
 import { looksLikeUrl, readStoryJson } from "./storyFile.js";
 import { backfillAlignment } from "./backfillAlignment.js";
 import { backfillThumbnails } from "./thumbnailBackfill.js";
+import { backfillTopics } from "./topicBackfill.js";
 import { createTtsProvider, createXaiImageGenerator, DEFAULT_TTS_PROVIDER } from "./tts/index.js";
 import type { Story } from "./types.js";
 
@@ -171,6 +172,33 @@ program
       slug: options.slug,
       limit: options.limit != null ? Number(options.limit) : undefined,
       concurrency: options.concurrency != null ? Number(options.concurrency) : 1,
+      dryRun: options.dryRun === true,
+      force: options.force === true,
+    });
+    console.log(JSON.stringify(report, null, 2));
+    if (report.failed.length > 0) process.exitCode = 1;
+  });
+
+program
+  .command("backfill-topics")
+  .description("Write a Work, Industry, or Other label for library articles that do not have one. Idempotent. Does not delete library files.")
+  .option("--slug <slug>", "Backfill one article")
+  .option("--limit <n>", "Maximum articles to label in this run")
+  .option("--dry-run", "Print counts without writing labels or calling Grok", false)
+  .option("--force", "Relabel articles that already have a Grok label. Human labels stay unless --force is set.", false)
+  .option("--library-dir <dir>", "Library directory")
+  .action(async (options: {
+    slug?: string;
+    limit?: string;
+    dryRun?: boolean;
+    force?: boolean;
+    libraryDir?: string;
+  }) => {
+    const config = configFromEnv();
+    const report = await backfillTopics({
+      libraryDir: options.libraryDir ?? config.libraryDir,
+      slug: options.slug,
+      limit: options.limit != null ? Number(options.limit) : undefined,
       dryRun: options.dryRun === true,
       force: options.force === true,
     });

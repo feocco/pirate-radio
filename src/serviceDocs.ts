@@ -813,6 +813,8 @@ const endpointDocs: EndpointDoc[] = [
   { method: "GET", path: "/admin", description: "Admin quick-links page for operator checks." },
   { method: "POST", path: "/admin/propose-adapter", description: "Admin-only Cloud Agent that opens a host adapter PR and does not merge it." },
   { method: "GET", path: "/library.json", description: "Library manifest consumed by the reader UI." },
+  { method: "PUT", path: "/library-filter-default", description: "Save the signed-in reader's default library filters." },
+  { method: "PUT", path: "/library/{slug}/topic", description: "Correct one article's shared Work, Industry, or Other label." },
   { method: "GET", path: "/library-text.json", description: "Slug-to-plain-text map for library search. Authenticated, ETag cacheable, and keyed to library changes." },
   { method: "GET", path: "/article/{slug}", description: "Dedicated article page with audio and story text." },
   { method: "POST", path: "/admin/articles/{slug}/delete", description: "Admin-only recoverable article deletion." },

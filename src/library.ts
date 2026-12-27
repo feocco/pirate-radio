@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { writeJsonAtomic } from "./atomicWrite.js";
 import { libraryCardImageUrl } from "./cardImage.js";
 import { parseFile } from "music-metadata";
+import type { ArticleTopic, TopicSource } from "./topic.js";
 import type { ThumbnailOrigin } from "./types.js";
 
 export interface LibraryItem {
@@ -30,6 +31,8 @@ export interface LibraryItem {
   hasAlignment?: boolean;
   tagline?: string;
   sectionTitles?: string[];
+  topic?: ArticleTopic;
+  topicSource?: TopicSource;
   estimatedCostUsd: number;
   wordCount: number;
   characterCount: number;
@@ -100,6 +103,35 @@ export async function updateLibraryAlignment(
       alignmentPath: alignment.alignmentPath,
       alignmentUrl: alignment.alignmentUrl,
       hasAlignment: true,
+    };
+    const items = manifest.items.slice();
+    items[index] = next;
+    await writeManifest(libraryDir, {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      items,
+    });
+    return next;
+  });
+}
+
+export async function updateLibraryTopic(
+  libraryDir: string,
+  slug: string,
+  label: {
+    topic: ArticleTopic;
+    topicSource: TopicSource;
+  },
+): Promise<LibraryItem | undefined> {
+  return queueManifestWrite(libraryDir, async () => {
+    const manifest = await readLibraryManifest(libraryDir);
+    const index = manifest.items.findIndex((item) => item.slug === slug);
+    const current = manifest.items[index];
+    if (index < 0 || !current) return undefined;
+    const next: LibraryItem = {
+      ...current,
+      topic: label.topic,
+      topicSource: label.topicSource,
     };
     const items = manifest.items.slice();
     items[index] = next;

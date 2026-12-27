@@ -23,7 +23,9 @@ import { PirateRadioDatabase, type PirateRadioStore } from "./database.js";
 import { HomeAssistantActionListener } from "./haActions.js";
 import type { SubmissionStatus } from "./identity.js";
 import { LIBRARY_CARD_CACHE_CONTROL, libraryCardStem } from "./cardImage.js";
-import { archiveLibraryItem, backfillLibraryDurations, readLibraryManifest } from "./library.js";
+import { archiveLibraryItem, backfillLibraryDurations, readLibraryManifest, updateLibraryTopic } from "./library.js";
+import { parseLibraryFilterDefault } from "./librarySearch.js";
+import { parseArticleTopic } from "./topic.js";
 import {
   libraryTextEtag,
   libraryTextEtagMatches,
@@ -790,8 +792,39 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       json(
         response,
         200,
-        filterVoiceExcludedLibraryManifest(await readLibraryManifest(options.config.libraryDir)),
+        await libraryDocumentForReader(options, principal),
       );
+      return;
+    }
+    if (request.method === "PUT" && url.pathname === "/library-filter-default") {
+      try {
+        const body = await readJsonBody(request);
+        const parsed = parseLibraryFilterDefault(body);
+        if (!parsed) {
+          json(response, 400, { error: "bad_filter_default" });
+          return;
+        }
+        await options.store.saveLibraryFilterDefault(principal.user.id, parsed);
+        json(response, 200, parsed);
+      } catch {
+        json(response, 400, { error: "bad_filter_default" });
+      }
+      return;
+    }
+    if (request.method === "PUT" && url.pathname.startsWith("/library/") && url.pathname.endsWith("/topic")) {
+      const slug = decodeURIComponent(url.pathname.slice("/library/".length, -"/topic".length));
+      try {
+        const body = await readJsonBody(request);
+        const topic = parseArticleTopic(body.topic);
+        if (!slug || !topic) {
+          json(response, 400, { error: "bad_topic" });
+          return;
+        }
+        const item = await updateLibraryTopic(options.config.libraryDir, slug, { topic, topicSource: "human" });
+        json(response, item ? 200 : 404, item ?? { error: "not_found" });
+      } catch {
+        json(response, 400, { error: "bad_topic" });
+      }
       return;
     }
     if (request.method === "GET" && url.pathname === "/library-text.json") {
@@ -896,6 +929,34 @@ export function createPirateRadioRequestHandler(options: PirateRadioRequestHandl
       }
     }
     json(response, 404, { error: "not_found" });
+  };
+}
+
+async function libraryDocumentForReader(
+  options: PirateRadioRequestHandlerOptions,
+  principal: AuthenticatedRequest,
+) {
+  const manifest = filterVoiceExcludedLibraryManifest(await readLibraryManifest(options.config.libraryDir));
+  const submitters = await options.store.successfulSubmitters();
+  const bySlug = new Map(submitters.map((row) => [row.slug, row]));
+  const librarySlugs = new Set(manifest.items.map((item) => item.slug));
+  const uploaders = [...new Map(
+    submitters
+      .filter((row) => librarySlugs.has(row.slug))
+      .map((row) => [row.id, { id: row.id, displayName: row.displayName }]),
+  ).values()].sort((left, right) => left.displayName.localeCompare(right.displayName));
+  return {
+    ...manifest,
+    viewerId: principal.user.id,
+    hideWorkByDefault: !principal.isAdmin,
+    filterDefault: parseLibraryFilterDefault(await options.store.libraryFilterDefault(principal.user.id)) ?? null,
+    uploaders,
+    items: manifest.items.map((item) => {
+      const submitter = bySlug.get(item.slug);
+      return submitter
+        ? { ...item, uploadedById: submitter.id, uploadedByName: submitter.displayName }
+        : item;
+    }),
   };
 }
 

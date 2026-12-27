@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { readLibraryManifest } from "../src/library.js";
+import { readLibraryManifest, updateLibraryTopic } from "../src/library.js";
 import {
   createCustomTextAudio,
   createInitialState,
@@ -127,11 +127,13 @@ describe("approval workflow", () => {
           estimatedCostUsd: 0.01,
         };
       }),
+      classifyTopic: vi.fn(async () => "industry" as const),
     });
 
     expect(result.status).toBe("accepted");
     expect(result.libraryItem?.audioUrl).toBe("/audio/inside-microns-attempts.mp3");
     expect(result.libraryItem?.author).toBe("Ryan Hassan");
+    expect(result.libraryItem).toMatchObject({ topic: "industry", topicSource: "grok" });
     expect(state.approved[article.id]).toBeDefined();
   });
 
@@ -332,6 +334,50 @@ describe("approval workflow", () => {
     expect(result.libraryItem!.tagline).toBe("Updated tagline.");
     expect(result.libraryItem!.author).toBe("Ryan Hassan");
     expect(result.libraryItem!.imageUrl).toBe("/images/inside-microns-attempts.png");
+  });
+
+  test("refresh keeps a human topic label", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "pirate-workflow-"));
+    const libraryDir = tempDir;
+    const state = createInitialState();
+    state.pending["inside-microns-attempts"] = article;
+    await handleArticleDecision({
+      decision: "accept",
+      slug: "inside-microns-attempts",
+      state,
+      libraryDir,
+      readArticle: vi.fn(async () => ({
+        sourceUrl: article.url,
+        title: article.title,
+        text: "Body text.",
+        wordCount: 2,
+        characterCount: 10,
+        extractedAt: "2026-06-23T01:00:00.000Z",
+      })),
+      synthesize: vi.fn(async ({ outputPath }) => {
+        await mkdir(dirname(outputPath), { recursive: true });
+        await writeFile(outputPath, Buffer.from("mock mp3"));
+        return { provider: "mock", outputPath, estimatedCostUsd: 0.01 };
+      }),
+      classifyTopic: vi.fn(async () => "work" as const),
+    });
+    await updateLibraryTopic(libraryDir, "inside-microns-attempts", { topic: "other", topicSource: "human" });
+
+    const result = await refreshLibraryArticle({
+      slug: "inside-microns-attempts",
+      libraryDir,
+      readArticle: vi.fn(async () => ({
+        sourceUrl: article.url,
+        title: article.title,
+        text: "Updated body.",
+        wordCount: 2,
+        characterCount: 13,
+        extractedAt: "2026-06-23T02:00:00.000Z",
+      })),
+      classifyTopic: vi.fn(async () => "industry" as const),
+    });
+
+    expect(result.libraryItem).toMatchObject({ topic: "other", topicSource: "human" });
   });
 
   test("refresh can regenerate audio when backfilling a truncated article", async () => {
