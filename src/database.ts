@@ -73,6 +73,9 @@ const migrations = [
       imported_at timestamptz NOT NULL DEFAULT now()
     );
   `,
+  `
+    ALTER TABLE app_users ADD COLUMN IF NOT EXISTS library_filter_default jsonb;
+  `,
 ];
 
 export interface CreateSubmissionInput {
@@ -98,6 +101,9 @@ export interface PirateRadioStore {
   updateSubmission(id: string, status: SubmissionStatus, update?: { slug?: string; error?: string }): Promise<void>;
   submissions(limit?: number): Promise<Submission[]>;
   firstSuccessfulSubmitter(slug: string): Promise<ApplicationUser | undefined>;
+  successfulSubmitters(): Promise<Array<{ slug: string; id: string; displayName: string }>>;
+  libraryFilterDefault(userId: string): Promise<unknown>;
+  saveLibraryFilterDefault(userId: string, value: unknown): Promise<void>;
 }
 
 export class PirateRadioDatabase implements PirateRadioStore {
@@ -251,6 +257,32 @@ export class PirateRadioDatabase implements PirateRadioStore {
       [slug],
     );
     return result.rowCount ? mapUser(result.rows[0]) : undefined;
+  }
+
+  async successfulSubmitters(): Promise<Array<{ slug: string; id: string; displayName: string }>> {
+    const result = await this.pool.query(
+      `SELECT DISTINCT ON (s.slug) s.slug, u.id, u.display_name
+       FROM submissions s JOIN app_users u ON u.id = s.submitted_by
+       WHERE s.slug IS NOT NULL AND s.status = 'succeeded'
+       ORDER BY s.slug, s.created_at, s.id`,
+    );
+    return result.rows.map((row) => ({
+      slug: String(row.slug),
+      id: String(row.id),
+      displayName: String(row.display_name),
+    }));
+  }
+
+  async libraryFilterDefault(userId: string): Promise<unknown> {
+    const result = await this.pool.query("SELECT library_filter_default FROM app_users WHERE id = $1", [userId]);
+    return result.rowCount ? result.rows[0].library_filter_default : undefined;
+  }
+
+  async saveLibraryFilterDefault(userId: string, value: unknown): Promise<void> {
+    await this.pool.query(
+      "UPDATE app_users SET library_filter_default = $2::jsonb, updated_at = now() WHERE id = $1",
+      [userId, JSON.stringify(value)],
+    );
   }
 
   async importLegacyProgress(libraryDir: string, userId: string): Promise<{ sourceCount: number; destinationCount: number; backupPath: string; alreadyImported: boolean }> {

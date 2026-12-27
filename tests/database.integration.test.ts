@@ -83,4 +83,12 @@ integration("Postgres application state", () => {
       error: "conversion failed",
     });
   });
+
+  test("stores a per-reader library filter default across upserts", async () => {
+    const user = await database.upsertUser({ issuer: "https://issuer/", subject: "filters", username: "reader", displayName: "Reader", email: "reader@example.com", groups: ["pirate-radio-users"] });
+    expect(await database.libraryFilterDefault(user.id)).toBeNull();
+    await database.saveLibraryFilterDefault(user.id, { unread: false, source: "", sort: "generated-desc", topic: "industry", hideWork: false, uploader: "mine" });
+    await database.upsertUser({ issuer: "https://issuer/", subject: "filters", username: "reader", displayName: "Reader", email: "reader@example.com", groups: ["pirate-radio-users"] });
+    expect(await database.libraryFilterDefault(user.id)).toMatchObject({ topic: "industry", uploader: "mine" });
+  });
 });

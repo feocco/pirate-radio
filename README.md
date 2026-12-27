@@ -280,6 +280,15 @@ npm run backfill:alignment -- --dry-run
 npm run cli -- backfill-alignment --slug return-of-the-generalist-engineer
 ```
 
+Existing articles without a topic label get one from `backfill-topics`. The
+command skips items that already have a label, leaves a human correction in
+place, and prints `libraryCount` and `labeledCount`. `--dry-run`, `--slug`,
+`--limit`, and `--force` are supported.
+
+```bash
+npm run cli -- backfill-topics --dry-run
+```
+
 For manual backfills after relogin, refresh and regenerate an existing library
 item with:
 

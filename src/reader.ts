@@ -208,11 +208,16 @@ const sharedCss = `
   .library-sortlist button { display: flex; width: 100%; justify-content: space-between; border: 0; border-bottom: 1px solid var(--rule-soft); background: transparent; padding: 12px 2px; font: inherit; font-size: var(--text-md); font-weight: 600; cursor: pointer; color: var(--ink); }
   .library-sortlist button[aria-checked="true"] { font-weight: 800; }
   .library-sortlist button[aria-checked="true"]::after { content: "✓"; color: var(--accent); }
-  .library-filter-foot { display: flex; gap: 10px; margin-top: 18px; }
+  .library-filter-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; position: sticky; bottom: 0; background: var(--paper-raised); padding-top: 8px; }
   .library-filter-foot button { flex: 1; padding: 12px; font: inherit; font-weight: 800; font-size: var(--text-sm); border: 1px solid var(--ink); cursor: pointer; }
   .library-filter-foot .primary { background: var(--ink); color: var(--paper); }
   .library-filter-foot .secondary { background: transparent; color: var(--ink); }
-  .library-filter-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; width: min(380px, 100%); background: var(--paper-raised); border: 1px solid var(--rule); box-shadow: 3px 3px 0 rgba(0,0,0,.14); padding: 4px 16px 16px; }
+  .library-filter-foot .save-default { flex: 1 1 100%; }
+  .item-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .item-topic .topic-name { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
+  .item-topic button { border: 1px solid var(--rule-soft); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; padding: 4px 8px; cursor: pointer; }
+  .item-topic button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .library-filter-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; width: min(380px, 100%); max-height: min(80vh, calc(100vh - 96px)); overflow: auto; background: var(--paper-raised); border: 1px solid var(--rule); box-shadow: 3px 3px 0 rgba(0,0,0,.14); padding: 4px 16px 16px; }
   .library-filter-pop .grab { display: none; }
   .search, .select, .textarea { padding: 9px 11px; border: 1px solid var(--rule-soft); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--text-sm); }
   .search:hover, .select:hover, .textarea:hover { border-color: var(--rule); }
@@ -397,6 +402,11 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
     let progressBySlug = {};
     let libraryTexts = {};
     let libraryTextRequest = null;
+    let libraryUploaders = [];
+    let savedFilterDefault = null;
+    let hideWorkByDefault = ${isAdmin ? "false" : "true"};
+    const readerUserId = ${JSON.stringify(user?.id ?? "")};
+    let topicEditSlug = "";
     let filterPanel = null;
     let filterReturnFocus = null;
 
@@ -439,7 +449,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
 
     function visibleLibraryItems() {
       const hits = currentHits();
-      const filtered = filterLibraryItems(libraryItems, filterState, progressBySlug);
+      const filtered = filterLibraryItems(libraryItems, filterState, progressBySlug, readerUserId);
       const matched = hits ? filtered.filter((item) => hits.some((hit) => hit.slug === item.slug)) : filtered;
       return { hits, items: sortLibraryItems(matched, filterState.sort, hits) };
     }
@@ -465,6 +475,9 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       if (filterState.unread) chips.push('<button type="button" class="library-chip" data-clear="unread">Unread <span class="x">×</span></button>');
       if (filterState.source) chips.push('<button type="button" class="library-chip" data-clear="source">' + escapeLibraryHtml(filterState.source) + ' <span class="x">×</span></button>');
       if (filterState.sort !== "generated-desc") chips.push('<button type="button" class="library-chip" data-clear="sort">' + escapeLibraryHtml(sortLabel(filterState.sort, hits)) + ' <span class="x">×</span></button>');
+      if (filterState.topic) chips.push('<button type="button" class="library-chip" data-clear="topic">' + escapeLibraryHtml(filterState.topic === "work" ? "Work" : filterState.topic === "industry" ? "Industry" : "Other") + ' <span class="x">×</span></button>');
+      if (filterState.hideWork) chips.push('<button type="button" class="library-chip" data-clear="hideWork">Work hidden <span class="x">×</span></button>');
+      if (filterState.uploader) chips.push('<button type="button" class="library-chip" data-clear="uploader">' + escapeLibraryHtml(uploaderChipLabel(filterState.uploader)) + ' <span class="x">×</span></button>');
       const status = hits
         ? count + (count === 1 ? " result" : " results") + ' for "' + escapeLibraryHtml(filterState.q) + '"'
         : count + (count === 1 ? " article" : " articles");
@@ -474,11 +487,14 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
           const key = button.getAttribute("data-clear");
           if (key === "unread") setFilterState({ unread: false });
           else if (key === "source") setFilterState({ source: "" });
+          else if (key === "topic") setFilterState({ topic: "" });
+          else if (key === "hideWork") setFilterState({ hideWork: false });
+          else if (key === "uploader") setFilterState({ uploader: "" });
           else setFilterState({ sort: "generated-desc" });
         });
       });
       const clearAll = document.getElementById("library-clear-all");
-      if (clearAll) clearAll.addEventListener("click", () => setFilterState({ unread: false, source: "", sort: "generated-desc" }));
+      if (clearAll) clearAll.addEventListener("click", () => setFilterState({ unread: false, source: "", sort: "generated-desc", topic: "", hideWork: false, uploader: "" }));
     }
 
     function renderLibrary() {
@@ -588,6 +604,7 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       footer.append(actions, playerHost);
       content.append(heading, meta);
       if (item.tagline) content.append(tagline);
+      content.append(topicControls(item));
       if (hit && hit.bodyMatch) {
         const snippet = librarySearchSnippet(libraryTexts[item.slug] || "", hit.terms);
         if (snippet) {
@@ -602,12 +619,74 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       root.append(section);
     }
 
+    function startingFilterDefault() {
+      return savedFilterDefault || unsavedLibraryFilterDefault(hideWorkByDefault);
+    }
+
+    function uploaderChipLabel(uploader) {
+      if (uploader === "mine") return "Only mine";
+      const match = libraryUploaders.find((user) => user.id === uploader);
+      return match ? match.displayName : "Uploader";
+    }
+
+    function topicControls(item) {
+      const row = document.createElement("div");
+      row.className = "item-topic";
+      const name = document.createElement("span");
+      name.className = "topic-name";
+      const topic = libraryItemTopic(item);
+      name.textContent = topic === "work" ? "Work" : topic === "industry" ? "Industry" : topic === "other" ? "Other" : "Unlabeled";
+      row.append(name);
+      if (topicEditSlug === item.slug) {
+        for (const value of ["work", "industry", "other"]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.topicFix = value;
+          button.textContent = value === "work" ? "Work" : value === "industry" ? "Industry" : "Other";
+          if (topic === value) button.className = "on";
+          button.addEventListener("click", () => { saveTopicFix(item.slug, value); });
+          row.append(button);
+        }
+      } else {
+        const change = document.createElement("button");
+        change.type = "button";
+        change.dataset.topicChange = item.slug;
+        change.textContent = "Change";
+        change.addEventListener("click", () => {
+          topicEditSlug = item.slug;
+          renderLibrary();
+        });
+        row.append(change);
+      }
+      return row;
+    }
+
+    async function saveTopicFix(slug, topic) {
+      const response = await fetch("/library/" + encodeURIComponent(slug) + "/topic", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ topic }),
+      });
+      if (!response.ok) return;
+      const updated = await response.json();
+      libraryItems = libraryItems.map((item) => item.slug === slug ? Object.assign({}, item, { topic: updated.topic, topicSource: updated.topicSource }) : item);
+      topicEditSlug = "";
+      renderLibrary();
+      if (filterPanel) renderFilterPanel();
+    }
+
     function poolForCounts(ignore) {
       const hits = currentHits();
       return libraryItems.filter((item) => {
         if (hits && !hits.some((hit) => hit.slug === item.slug)) return false;
         if (!ignore.source && filterState.source && sourceName(item) !== filterState.source) return false;
         if (!ignore.unread && filterState.unread && !isLibraryUnread(item.slug, progressBySlug)) return false;
+        if (!ignore.topic && filterState.topic && libraryItemTopic(item) !== filterState.topic) return false;
+        if (!ignore.topic && !filterState.topic && filterState.hideWork && libraryItemTopic(item) === "work") return false;
+        if (!ignore.uploader && filterState.uploader) {
+          const owner = item.uploadedById || "";
+          if (filterState.uploader === "mine" ? owner !== readerUserId : owner !== filterState.uploader) return false;
+        }
         return true;
       });
     }
@@ -618,6 +697,8 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       const hits = currentHits();
       const unreadCount = poolForCounts({ unread: true }).filter((item) => isLibraryUnread(item.slug, progressBySlug)).length;
       const sourcePool = poolForCounts({ source: true });
+      const topicPool = poolForCounts({ topic: true });
+      const uploaderPool = poolForCounts({ uploader: true });
       const sources = Array.from(new Set(libraryItems.map(sourceName))).sort((left, right) => left.localeCompare(right));
       const count = visibleLibraryItems().items.length;
       const sorts = [
@@ -625,16 +706,36 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
         ["published-desc", "Article date"],
         ["title-asc", "Title"],
       ];
+      const topicCount = (topic) => topicPool.filter((item) => libraryItemTopic(item) === topic).length;
+      const allTopicsOn = !filterState.topic && !filterState.hideWork;
       body.innerHTML = '<h3>Filter &amp; sort<button type="button" class="library-filter-close" data-close aria-label="Close">×</button></h3>' +
         '<h4>Show</h4><div class="library-seg" role="group" aria-label="Reading state"><button type="button" data-unread="0" aria-pressed="' + (!filterState.unread) + '">All articles</button><button type="button" data-unread="1" aria-pressed="' + filterState.unread + '">Unread <span class="n">' + unreadCount + "</span></button></div>" +
-        '<h4>Source</h4><div class="library-sources"><button type="button" class="library-sourcepill' + (!filterState.source ? " on" : "") + '" data-source="">All <span class="n">' + sourcePool.length + "</span></button>" +
+        '<h4>Topics</h4><div class="library-sources"><button type="button" class="library-sourcepill' + (allTopicsOn ? " on" : "") + '" data-topic="">All topics <span class="n">' + topicPool.length + "</span></button>" +
+        '<button type="button" class="library-sourcepill' + (filterState.topic === "work" ? " on" : "") + '" data-topic="work">Work <span class="n">' + topicCount("work") + "</span></button>" +
+        '<button type="button" class="library-sourcepill' + (filterState.topic === "industry" ? " on" : "") + '" data-topic="industry">Industry <span class="n">' + topicCount("industry") + "</span></button>" +
+        '<button type="button" class="library-sourcepill' + (filterState.topic === "other" ? " on" : "") + '" data-topic="other">Other <span class="n">' + topicCount("other") + "</span></button></div>" +
+        '<h4>Uploaded by</h4><div class="library-sources"><button type="button" class="library-sourcepill' + (!filterState.uploader ? " on" : "") + '" data-uploader="">Anyone <span class="n">' + uploaderPool.length + "</span></button>" +
+        '<button type="button" class="library-sourcepill' + (filterState.uploader === "mine" ? " on" : "") + '" data-uploader="mine">Only mine <span class="n">' + uploaderPool.filter((item) => item.uploadedById === readerUserId).length + "</span></button>" +
+        libraryUploaders.map((user) => '<button type="button" class="library-sourcepill' + (filterState.uploader === user.id ? " on" : "") + '" data-uploader="' + escapeLibraryHtml(user.id) + '">' + escapeLibraryHtml(user.displayName) + ' <span class="n">' + uploaderPool.filter((item) => item.uploadedById === user.id).length + "</span></button>").join("") +
+        '</div><h4>Source</h4><div class="library-sources"><button type="button" class="library-sourcepill' + (!filterState.source ? " on" : "") + '" data-source="">All <span class="n">' + sourcePool.length + "</span></button>" +
         sources.map((source) => '<button type="button" class="library-sourcepill' + (filterState.source === source ? " on" : "") + '" data-source="' + escapeLibraryHtml(source) + '">' + escapeLibraryHtml(source) + ' <span class="n">' + sourcePool.filter((item) => sourceName(item) === source).length + "</span></button>").join("") +
         '</div><h4>Sort by</h4><div class="library-sortlist">' + sorts.map(([value, label]) => '<button type="button" data-sort="' + value + '" aria-checked="' + (filterState.sort === value) + '">' + label + "</button>").join("") +
-        '</div><div class="library-filter-foot"><button type="button" class="secondary" data-reset>Reset</button><button type="button" class="primary" data-close>Show ' + count + (count === 1 ? " article" : " articles") + "</button></div>";
+        '</div><div class="library-filter-foot"><button type="button" class="secondary" data-reset>Reset</button><button type="button" class="secondary save-default" data-save-default>Save as my default</button><button type="button" class="primary" data-close>Show ' + count + (count === 1 ? " article" : " articles") + "</button></div>";
       body.querySelectorAll("[data-unread]").forEach((button) => button.addEventListener("click", () => setFilterState({ unread: button.getAttribute("data-unread") === "1" })));
+      body.querySelectorAll("[data-topic]").forEach((button) => button.addEventListener("click", () => setFilterState({ topic: button.getAttribute("data-topic") || "", hideWork: false })));
+      body.querySelectorAll("[data-uploader]").forEach((button) => button.addEventListener("click", () => setFilterState({ uploader: button.getAttribute("data-uploader") || "" })));
       body.querySelectorAll("[data-source]").forEach((button) => button.addEventListener("click", () => setFilterState({ source: button.getAttribute("data-source") || "" })));
       body.querySelectorAll("[data-sort]").forEach((button) => button.addEventListener("click", () => setFilterState({ sort: button.getAttribute("data-sort") })));
-      body.querySelector("[data-reset]").addEventListener("click", () => setFilterState({ unread: false, source: "", sort: "generated-desc" }));
+      body.querySelector("[data-reset]").addEventListener("click", () => setFilterState(Object.assign({ q: filterState.q }, startingFilterDefault())));
+      body.querySelector("[data-save-default]").addEventListener("click", async () => {
+        const response = await fetch("/library-filter-default", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(libraryFilterDefaultFromState(filterState)),
+        });
+        if (!response.ok) return;
+        savedFilterDefault = parseLibraryFilterDefault(await response.json()) || savedFilterDefault;
+      });
       body.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", closeFilterPanel));
     }
 
@@ -710,7 +811,14 @@ export function renderReaderHtml(user?: ApplicationUser, identitySettingsUrl?: s
       if (!libraryResponse.ok) throw new Error("Could not load library");
       const manifest = await libraryResponse.json();
       libraryItems = Array.isArray(manifest.items) ? manifest.items : [];
+      libraryUploaders = Array.isArray(manifest.uploaders) ? manifest.uploaders : [];
+      savedFilterDefault = parseLibraryFilterDefault(manifest.filterDefault) || null;
+      if (typeof manifest.hideWorkByDefault === "boolean") hideWorkByDefault = manifest.hideWorkByDefault;
       progressBySlug = savedProgress;
+      if (!libraryFilterUrlHasState(window.location.search)) {
+        filterState = Object.assign({}, filterState, startingFilterDefault());
+        rememberFilterState();
+      }
       searchInput.value = filterState.q;
       renderLibrary();
       syncLibraryListenDock();

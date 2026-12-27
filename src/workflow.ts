@@ -11,6 +11,7 @@ import { cacheStoryImage } from "./assets.js";
 import { isStoredPodcastEnclosureUrl, type PirateArticle } from "./feed.js";
 import { appendLibraryItem, type LibraryItem } from "./library.js";
 import { readLibraryManifest } from "./library.js";
+import { isArticleTopic, labelArticleTopic, type ArticleTopic, type ClassifyTopicInput } from "./topic.js";
 import { articleIdentitySlug, librarySlugForStory, sanitizeSlug } from "./slug.js";
 import { createInitialState, type PirateRadioState } from "./state.js";
 import {
@@ -33,6 +34,7 @@ export interface ArticleDecisionInput {
   synthesize: (request: TtsRequest) => Promise<TtsResult>;
   enableAlignment?: boolean;
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
+  classifyTopic?: (input: ClassifyTopicInput) => Promise<ArticleTopic>;
 }
 
 export interface ArticleDecisionResult {
@@ -51,6 +53,7 @@ export interface RefreshLibraryArticleInput {
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
   enableAlignment?: boolean;
   transcribe?: (audioPath: string) => Promise<AlignmentResult>;
+  classifyTopic?: (input: ClassifyTopicInput) => Promise<ArticleTopic>;
 }
 
 export interface RefreshLibraryArticleResult {
@@ -73,6 +76,7 @@ export interface CustomTextAudioInput extends CustomTextInput {
   enableAlignment?: boolean;
   now?: () => Date;
   generateThumbnail?: (prompt: string) => Promise<GeneratedThumbnail>;
+  classifyTopic?: (input: ClassifyTopicInput) => Promise<ArticleTopic>;
 }
 
 export interface CustomTextAudioResult {
@@ -178,6 +182,12 @@ export async function handleArticleDecision(
     hasAlignment: Boolean(alignment),
     tagline: story.tagline,
     sectionTitles: story.sectionTitles,
+    ...await labelArticleTopic({
+      title: story.title,
+      tagline: story.tagline,
+      sourceName: article.sourceName,
+      text: story.text,
+    }, input.classifyTopic),
     publishedAt: article.publishedAt,
     generatedAt: new Date().toISOString(),
     estimatedCostUsd: ttsResult.estimatedCostUsd + imageCostUsd,
@@ -250,6 +260,11 @@ export async function createCustomTextAudio(
     alignmentPath: alignment?.alignmentPath,
     alignmentUrl: alignment?.alignmentUrl,
     hasAlignment: Boolean(alignment),
+    ...await labelArticleTopic({
+      title: story.title,
+      sourceName: "Custom Text",
+      text: story.text,
+    }, input.classifyTopic),
     publishedAt: now.toUTCString(),
     generatedAt: now.toISOString(),
     estimatedCostUsd: ttsResult.estimatedCostUsd + imageCostUsd,
@@ -374,6 +389,16 @@ export async function refreshLibraryArticle(
     hasAlignment: Boolean(alignment),
     tagline: story.tagline,
     sectionTitles: story.sectionTitles,
+    ...(item.topicSource === "human" && isArticleTopic(item.topic)
+      ? { topic: item.topic, topicSource: item.topicSource }
+      : isArticleTopic(item.topic)
+        ? { topic: item.topic, topicSource: item.topicSource ?? "grok" }
+        : await labelArticleTopic({
+          title: story.title,
+          tagline: story.tagline,
+          sourceName: item.sourceName,
+          text: story.text,
+        }, input.classifyTopic)),
     publishedAt: item.publishedAt,
     generatedAt: item.generatedAt,
     estimatedCostUsd: (estimatedCostUsd ?? 0) + imageCostUsd,

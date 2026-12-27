@@ -101,6 +101,9 @@ describe("reader page", () => {
     expect(html).toContain("localStorage");
     expect(html).toContain("library-search");
     expect(html).toContain("library-filter-open");
+    expect(html).toContain("All topics");
+    expect(html).toContain("Save as my default");
+    expect(html).toContain("Only mine");
     expect(html).toContain("/library-text.json");
     expect(html).toContain('params.set("unread", "1")');
     expect(html).toContain("No unread articles.");

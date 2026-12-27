@@ -132,6 +132,9 @@ describe("library filter URL", () => {
       unread: true,
       source: "Pirate Wires",
       sort: "title-asc",
+      topic: "",
+      hideWork: false,
+      uploader: "",
     });
     const params = libraryFilterSearchParams(state);
     expect(params.get("unread")).toBe("1");
@@ -146,5 +149,38 @@ describe("library filter URL", () => {
     expect(parseLibraryFilterUrl("?unread=1")).toEqual({ ...DEFAULT_LIBRARY_FILTER, unread: true });
     expect(parseLibraryFilterUrl("?sort=relevance")).toEqual(DEFAULT_LIBRARY_FILTER);
     expect(libraryFilterSearchParams(DEFAULT_LIBRARY_FILTER).toString()).toBe("");
+  });
+
+  test("round-trips topic, hideWork, and uploader", () => {
+    const state = parseLibraryFilterUrl("?topic=industry&hideWork=1&uploader=mine");
+    expect(state).toMatchObject({ topic: "industry", hideWork: true, uploader: "mine" });
+    const params = libraryFilterSearchParams(state);
+    expect(params.get("topic")).toBe("industry");
+    expect(params.get("hideWork")).toBe("1");
+    expect(params.get("uploader")).toBe("mine");
+  });
+});
+
+describe("topic and uploader filters", () => {
+  const labeled = [
+    { ...items[0], topic: "industry", uploadedById: "user-a" },
+    { ...items[1], topic: "work", uploadedById: "user-b" },
+    { ...items[2], topic: "other", uploadedById: "user-a" },
+    { ...items[3], uploadedById: "user-b" },
+  ];
+
+  test("hides Work and keeps unlabeled articles", () => {
+    const hidden = filterLibraryItems(labeled, { ...DEFAULT_LIBRARY_FILTER, hideWork: true }, {});
+    expect(hidden.map((item) => item.slug)).toEqual(["title-hit", "author-hit", "miss"]);
+  });
+
+  test("combines a topic pill with an uploader", () => {
+    const filtered = filterLibraryItems(
+      labeled,
+      { ...DEFAULT_LIBRARY_FILTER, topic: "other", uploader: "mine" },
+      {},
+      "user-a",
+    );
+    expect(filtered.map((item) => item.slug)).toEqual(["author-hit"]);
   });
 });
